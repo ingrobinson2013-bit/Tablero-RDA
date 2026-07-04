@@ -506,8 +506,7 @@ export function analyzeData(allRows, dateFilter = 'all', customStart = '', custo
 
   // === ARRAYS PARA GRÁFICAS ===
   const chartSalesByDate = Object.values(salesByDate)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(-30);
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   const chartCities = Object.values(citiesData)
     .filter(c => c.orders >= 2)

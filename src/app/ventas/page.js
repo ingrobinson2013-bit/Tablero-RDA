@@ -79,7 +79,7 @@ export default function VentasPage() {
       </div>
 
       {/* Gráfica */}
-      <SalesByDayChart data={[...chartSalesByDate].sort((a,b) => a.date.localeCompare(b.date))} />
+      <SalesByDayChart data={[...chartSalesByDate].sort((a,b) => a.date.localeCompare(b.date)).slice(-30)} />
 
       {/* Tabla por fecha con subtotales semanales */}
       <div className="glass-card rounded-premium overflow-hidden shadow-sm">
