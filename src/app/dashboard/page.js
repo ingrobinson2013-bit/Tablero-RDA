@@ -61,9 +61,28 @@ const getBodegaRecommendation = (estatus) => {
   return "Validar el estado de empaque y coordinar recolección urgente.";
 };
 
-const getDynamicWaMessage = (clienteNombre, guia, novedad, estatus, ciudad) => {
+
+const getDynamicWaMessage = (order) => {
+  const clienteNombre = order['nombre cliente'] || 'Desconocido';
+  const guia = order['número guia'] || order['id'] || 'N/A';
+  const novedad = order['novedad'] || '';
+  const estatus = order['estatus'] || 'N/A';
+  const ciudad = order['ciudad destino'] || 'tu ciudad';
+  const transportadora = order['transportadora'] || 'la transportadora';
+  const direccion = (order['dirección'] || order['direccion'] || '').toUpperCase();
+
   const nov = (novedad || estatus || '').toUpperCase();
-  let msg = `Hola ${clienteNombre}, te saludamos de Tienda RDA. Vemos que tu pedido con guía #${guia} está en reparto en ${ciudad || 'tu ciudad'}, pero presenta un inconveniente: `;
+  const est = (estatus || '').toUpperCase();
+
+  const isOffice = est.includes('OFICINA') || est.includes('RECLAME') || 
+                   nov.includes('OFICINA') || nov.includes('RECLAME') || 
+                   direccion.includes('OFICINA') || direccion.includes('RECLAME');
+
+  if (isOffice) {
+    return `Hola ${clienteNombre}, te saludamos de Tienda RDA. Te confirmamos que tu paquete ya está disponible para retirar en la oficina de ${transportadora} en ${ciudad}. Para entregártelo, por favor presenta tu documento de identidad y el número de guía: ${guia}. ¿Sabes dónde queda la oficina o necesitas ayuda con la dirección?`;
+  }
+
+  let msg = `Hola ${clienteNombre}, te saludamos de Tienda RDA. Vemos que tu pedido con guía #${guia} está en reparto en ${ciudad}, pero presenta un inconveniente: `;
   
   if (nov.includes('DIRECCION') || nov.includes('DIRECCIÓN') || nov.includes('NOMENCLATURA') || nov.includes('DATOS')) {
     msg += `la transportadora nos informa que la dirección está incompleta o tiene algún error. ¿Nos confirmas tu dirección exacta (calle, carrera, barrio, apartamento o indicaciones) para corregirlo hoy mismo?`;
@@ -81,8 +100,27 @@ const getDynamicWaMessage = (clienteNombre, guia, novedad, estatus, ciudad) => {
   return msg;
 };
 
-const getDynamicBodegaWaMessage = (clienteNombre, guia, estatus, ciudad) => {
-  return `Hola ${clienteNombre}, te saludamos de Tienda RDA. Vemos que tu pedido con guía #${guia} ya se encuentra en las bodegas de la transportadora en ${ciudad || 'tu ciudad'}. Queríamos confirmarte que estamos gestionando para agilizar la entrega. ¿Tienes alguna indicación especial o cambio de fecha para que le avisemos al mensajero?`;
+const getDynamicBodegaWaMessage = (order) => {
+  const clienteNombre = order['nombre cliente'] || 'Desconocido';
+  const guia = order['número guia'] || order['id'] || 'N/A';
+  const estatus = order['estatus'] || 'N/A';
+  const ciudad = order['ciudad destino'] || 'tu ciudad';
+  const transportadora = order['transportadora'] || 'la transportadora';
+  const direccion = (order['dirección'] || order['direccion'] || '').toUpperCase();
+  const novedad = order['novedad'] || '';
+
+  const nov = (novedad || estatus || '').toUpperCase();
+  const est = (estatus || '').toUpperCase();
+
+  const isOffice = est.includes('OFICINA') || est.includes('RECLAME') || 
+                   nov.includes('OFICINA') || nov.includes('RECLAME') || 
+                   direccion.includes('OFICINA') || direccion.includes('RECLAME');
+
+  if (isOffice) {
+    return `Hola ${clienteNombre}, te saludamos de Tienda RDA. Te confirmamos que tu paquete ya está disponible para retirar en la oficina de ${transportadora} en ${ciudad}. Para entregártelo, por favor presenta tu documento de identidad y el número de guía: ${guia}. ¿Sabes dónde queda la oficina o necesitas ayuda con la dirección?`;
+  }
+
+  return `Hola ${clienteNombre}, te saludamos de Tienda RDA. Vemos que tu pedido con guía #${guia} ya se encuentra en las bodegas de la transportadora ${transportadora} en ${ciudad}. Queríamos confirmarte que estamos gestionando para agilizar la entrega. ¿Tienes alguna indicación especial o cambio de fecha para que le avisemos al mensajero?`;
 };
 
 function NovedadRow({ order, i }) {
@@ -101,12 +139,8 @@ function NovedadRow({ order, i }) {
   const rawTel = String(clienteTelefono).replace(/[^0-9]/g, '');
   const cleanTel = rawTel ? (rawTel.startsWith('57') ? rawTel : `57${rawTel}`) : '';
   
-  const gNum = order['número guia'] || order['id'] || 'N/A';
-  const cCity = order['ciudad destino'] || 'tu ciudad';
-  const rawNov = order['novedad'] || estatus;
-  
   const waUrl = rawTel ? `https://api.whatsapp.com/send?phone=${cleanTel}&text=${encodeURIComponent(
-    getDynamicWaMessage(clienteNombre, gNum, rawNov, estatus, cCity)
+    getDynamicWaMessage(order)
   )}` : null;
 
   const handleSave = async () => {
@@ -273,11 +307,8 @@ export function DelayedRow({ order, i }) {
   const rawTel = String(clienteTelefono).replace(/[^0-9]/g, '');
   const cleanTel = rawTel ? (rawTel.startsWith('57') ? rawTel : `57${rawTel}`) : '';
   
-  const gNum = order['número guia'] || order['id'] || 'N/A';
-  const cCity = order['ciudad destino'] || 'tu ciudad';
-  
   const waUrl = rawTel ? `https://api.whatsapp.com/send?phone=${cleanTel}&text=${encodeURIComponent(
-    getDynamicBodegaWaMessage(clienteNombre, gNum, order['estatus'], cCity)
+    getDynamicBodegaWaMessage(order)
   )}` : null;
 
   const handleSave = async () => {
