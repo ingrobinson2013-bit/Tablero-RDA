@@ -219,6 +219,8 @@ export function analyzeData(allRows, dateFilter = 'all', customStart = '', custo
   let novedadTypes   = {};  // { novedad: count }
   let statusCounts   = {};  // { status: count }
   let hourlyData     = {};  // { hour: { hour, orders, delivered } }
+  let deptCourierMap = {}; // { dept: { courier: { delivered, returned, total } } }
+  let customerData   = {}; // { phone: { name, orders: 0, totalSpend: 0, deliveredCount: 0 } }
 
   filteredRows.forEach(row => {
     const rawStatus = col.estatus ? String(row[col.estatus] || '').trim() : '';
@@ -473,12 +475,81 @@ export function analyzeData(allRows, dateFilter = 'all', customStart = '', custo
       hourlyData[hk].orders++;
       if (st.isDelivered) hourlyData[hk].delivered++;
     }
+
+    // Group by dept + transportadora
+    if (dept && courier) {
+      if (!deptCourierMap[dept]) deptCourierMap[dept] = {};
+      if (!deptCourierMap[dept][courier]) deptCourierMap[dept][courier] = { delivered: 0, returned: 0, total: 0 };
+      deptCourierMap[dept][courier].total++;
+      if (st.isDelivered) deptCourierMap[dept][courier].delivered++;
+      if (st.isReturned)  deptCourierMap[dept][courier].returned++;
+    }
+
+    // Group by customer telephone for LTV & repurchase
+    const phone = col.telefono ? String(row[col.telefono] || '').trim() : '';
+    const clientName = col.cliente ? String(row[col.cliente] || '').trim() : '';
+    if (phone && !st.isCancelled) {
+      if (!customerData[phone]) {
+        customerData[phone] = { name: clientName, orders: 0, totalSpend: 0, deliveredCount: 0 };
+      }
+      customerData[phone].orders++;
+      customerData[phone].totalSpend += total;
+      if (st.isDelivered) {
+        customerData[phone].deliveredCount++;
+      }
+    }
   });
 
   // Sort delayed orders from highest to lowest hours (descending)
   if (stats.delayedOrders) {
     stats.delayedOrders.sort((a, b) => b.horas - a.horas);
   }
+
+  // Compute best courier by department
+  let bestCourierByDept = {};
+  Object.entries(deptCourierMap).forEach(([dName, couriers]) => {
+    let bestC = null;
+    let bestRate = -1;
+    Object.entries(couriers).forEach(([cName, cStats]) => {
+      if (cStats.total >= 3) {
+        const rate = (cStats.delivered / cStats.total) * 100;
+        if (rate > bestRate) {
+          bestRate = rate;
+          bestC = cName;
+        }
+      }
+    });
+    if (bestC) {
+      bestCourierByDept[dName] = { courier: bestC, rate: bestRate };
+    }
+  });
+
+  // Compute LTV and Retention stats
+  let totalCustomers = Object.keys(customerData).length;
+  let repeatCustomers = 0;
+  let totalDeliveredValueForRepeat = 0;
+  let totalDeliveredValueForSingle = 0;
+  let singleCustomersCount = 0;
+
+  Object.values(customerData).forEach(c => {
+    if (c.orders >= 2) {
+      repeatCustomers++;
+      totalDeliveredValueForRepeat += c.totalSpend;
+    } else {
+      singleCustomersCount++;
+      totalDeliveredValueForSingle += c.totalSpend;
+    }
+  });
+
+  const repurchaseRate = totalCustomers > 0 ? (repeatCustomers / totalCustomers) * 100 : 0;
+  const avgSpendRepeat = repeatCustomers > 0 ? totalDeliveredValueForRepeat / repeatCustomers : 0;
+  const avgSpendSingle = singleCustomersCount > 0 ? totalDeliveredValueForSingle / singleCustomersCount : 0;
+
+  stats.totalCustomers = totalCustomers;
+  stats.repeatCustomers = repeatCustomers;
+  stats.repurchaseRate = repurchaseRate;
+  stats.avgSpendRepeat = avgSpendRepeat;
+  stats.avgSpendSingle = avgSpendSingle;
 
   // === TASAS ===
   stats.confRate     = stats.totalOrders > 0 ? (stats.confirmed  / stats.totalOrders) * 100 : 0;
@@ -630,6 +701,7 @@ export function analyzeData(allRows, dateFilter = 'all', customStart = '', custo
     topNovedades,
     chartStatuses,
     alerts,
+    bestCourierByDept,
     colMap: col,  // para debug
   };
 }

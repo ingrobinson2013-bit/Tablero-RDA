@@ -591,6 +591,122 @@ export default function FinanzasPage() {
         </div>
       </div>
 
+      {/* Optimización IA: Retención, LTV y Pauta */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+        
+        {/* Inteligencia de Clientes y LTV */}
+        <div className="glass-card p-6 rounded-premium border border-outline-variant/30 flex flex-col justify-between">
+          <div>
+            <h4 className="font-label-mono font-bold text-[11px] uppercase tracking-wider text-primary mb-1 flex items-center gap-2">
+              <span className="material-symbols-outlined text-[16px]">groups</span>
+              Inteligencia de Clientes & Retención (LTV)
+            </h4>
+            <p className="text-on-surface-variant text-xs mb-4">
+              Comportamiento de compra y rentabilidad a largo plazo.
+            </p>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-surface-container-lowest p-3 rounded-lg border border-outline/10">
+                <span className="text-[9px] font-label-mono uppercase text-outline">Clientes Únicos</span>
+                <div className="text-lg font-bold text-on-surface">
+                  {stats.totalCustomers || 0}
+                </div>
+              </div>
+              <div className="bg-surface-container-lowest p-3 rounded-lg border border-outline/10">
+                <span className="text-[9px] font-label-mono uppercase text-outline">Tasa de Recompra</span>
+                <div className="text-lg font-bold text-emerald-600">
+                  {(stats.repurchaseRate || 0).toFixed(1)}%
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 mt-4">
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-outline">Clientes Recurrentes (LTV)</span>
+                <span className="font-bold text-on-surface">{stats.repeatCustomers || 0}</span>
+              </div>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-outline">Gasto Promedio Cliente Recurrente</span>
+                <span className="font-bold text-emerald-600">{fmt(stats.avgSpendRepeat || 0)}</span>
+              </div>
+              <div className="flex justify-between items-center text-xs">
+                <span className="text-outline">Gasto Promedio Cliente Único</span>
+                <span className="font-bold text-on-surface">{fmt(stats.avgSpendSingle || 0)}</span>
+              </div>
+            </div>
+          </div>
+          <div className="mt-4 p-3 bg-primary/5 rounded-lg border border-primary/10 text-[11px] text-primary/90 flex gap-2">
+            <span className="material-symbols-outlined text-[16px] flex-shrink-0">lightbulb</span>
+            <span>
+              <strong>CFO IA:</strong> {(stats.repurchaseRate || 0) > 5 ? 
+                'Excelente. La recompra está activa. Lanza ofertas exclusivas de recompras para subir tu margen sin gastar en pauta.' : 
+                'Tu tasa de recompra es baja. Ofrece un cupón de descuento por WhatsApp a tus clientes entregados de junio para incentivar su segunda compra.'}
+            </span>
+          </div>
+        </div>
+
+        {/* Optimización de Pauta y Logística */}
+        <div className="glass-card p-6 rounded-premium border border-outline-variant/30 flex flex-col justify-between">
+          <div>
+            <h4 className="font-label-mono font-bold text-[11px] uppercase tracking-wider text-primary mb-1 flex items-center gap-2">
+              <span className="material-symbols-outlined text-[16px]">campaign</span>
+              Recomendador IA de Pauta & Logística
+            </h4>
+            <p className="text-on-surface-variant text-xs mb-4">
+              Análisis predictivo de costos publicitarios y transportadoras.
+            </p>
+
+            <div className="space-y-3">
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-outline">CPA Real vs Límite Saludable</span>
+                  <span className={`font-bold ${funnelRealCpa > 12000 ? 'text-red-500' : 'text-emerald-500'}`}>
+                    {fmt(funnelRealCpa)} / {fmt(12000)}
+                  </span>
+                </div>
+                <div className="w-full bg-outline-variant/20 h-1.5 rounded-full overflow-hidden">
+                  <div 
+                    className={`h-full rounded-full ${funnelRealCpa > 12000 ? 'bg-red-500' : 'bg-emerald-500'}`} 
+                    style={{ width: `${Math.min((funnelRealCpa / 12000) * 100, 100)}%` }}
+                  ></div>
+                </div>
+              </div>
+
+              {/* Best Couriers by Dept */}
+              <div className="pt-2">
+                <span className="text-[10px] font-label-mono uppercase text-outline block mb-1">Mejores Transportadoras por Región</span>
+                <div className="max-h-24 overflow-y-auto space-y-1 pr-1 text-xs">
+                  {gd.bestCourierByDept && Object.keys(gd.bestCourierByDept).length > 0 ? (
+                    Object.entries(gd.bestCourierByDept).slice(0, 4).map(([dept, data], idx) => (
+                      <div key={idx} className="flex justify-between items-center py-1 border-b border-outline-variant/20">
+                        <span className="text-on-surface-variant">{dept}</span>
+                        <span className="font-bold text-emerald-600 flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[12px]">local_shipping</span>
+                          {data.courier} ({data.rate.toFixed(0)}% entrega)
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="text-outline-variant text-[11px]">No hay suficientes datos logísticos aún.</span>
+                  )}
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <div className="mt-4 p-3 bg-secondary/5 rounded-lg border border-secondary/10 text-[11px] text-secondary/90 flex gap-2">
+            <span className="material-symbols-outlined text-[16px] flex-shrink-0">rocket_launch</span>
+            <span>
+              <strong>Recomendación IA:</strong> {funnelRealCpa > 12000 ? 
+                'Pausa o ajusta tus anuncios en Meta Ads. Tu CPA actual reduce tu margen operativo.' : 
+                'Tu pauta en Meta Ads es muy barata. Tienes luz verde para escalar el presupuesto diario en 15%.'}
+            </span>
+          </div>
+        </div>
+
+      </div>
+
       {/* CFO Wallet Reconciliation Audit */}
       <div className="mt-6 glass-card rounded-premium p-6 border border-primary/20 bg-gradient-to-r from-surface-container to-surface-container-high relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3"></div>

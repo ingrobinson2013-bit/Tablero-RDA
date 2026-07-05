@@ -62,7 +62,8 @@ const getBodegaRecommendation = (estatus) => {
 };
 
 function NovedadRow({ order, i }) {
-  const { updateComment, deleteOrder } = useData();
+  const { data: gd, updateComment, deleteOrder } = useData();
+  const bestCourier = gd?.bestCourierByDept?.[order['departamento destino'] || ''];
   const [historial, setHistorial] = useState(order['historial_gestion'] || '');
   const [estado, setEstado] = useState(order['estado_gestion'] || 'Pendiente');
   const [saving, setSaving] = useState(false);
@@ -155,6 +156,12 @@ function NovedadRow({ order, i }) {
       <td className="p-4 text-sm text-on-surface-variant">
         {order['ciudad destino'] || 'Sin ciudad'}
         <div className="text-[10px] text-outline">{order['departamento destino'] || ''}</div>
+        {bestCourier && (
+          <div className="mt-1.5 text-[8px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/50 rounded px-1.5 py-0.5 inline-flex items-center gap-0.5" title="Recomendación IA basada en tasa de entrega del departamento">
+            <span className="material-symbols-outlined text-[10px]">recommend</span>
+            {bestCourier.courier} ({bestCourier.rate.toFixed(0)}%)
+          </div>
+        )}
       </td>
       <td className="p-4 min-w-[220px]">
         <span className={`px-2 py-0.5 text-[10px] font-bold rounded uppercase ${isError ? 'bg-tertiary/20 text-tertiary border border-tertiary/30' : 'bg-surface-container-high text-outline'}`}>
@@ -224,7 +231,8 @@ function NovedadRow({ order, i }) {
 }
 
 export function DelayedRow({ order, i }) {
-  const { updateComment, deleteOrder } = useData();
+  const { data: gd, updateComment, deleteOrder } = useData();
+  const bestCourier = gd?.bestCourierByDept?.[order['departamento destino'] || ''];
   const [historial, setHistorial] = useState(order['historial_gestion'] || '');
   const [estado, setEstado] = useState(order['estado_gestion'] || 'Pendiente');
   const [saving, setSaving] = useState(false);
@@ -306,11 +314,20 @@ export function DelayedRow({ order, i }) {
       <td className="p-4 text-sm font-medium">
         <div className="text-on-surface truncate max-w-[150px]" title={clienteNombre}>{clienteNombre}</div>
         <div className="text-[10px] text-outline font-mono mt-0.5">{clienteTelefono || 'Sin teléfono'}</div>
-        {waUrl && (
-          <a href={waUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-emerald-500 hover:text-emerald-400 text-[10px] font-bold mt-1 transition-colors">
-            <span className="material-symbols-outlined text-[12px]">chat</span> WhatsApp
-          </a>
+        <div className="text-[10px] text-on-surface-variant mt-0.5">{order['ciudad destino'] || 'Sin ciudad'} ({order['departamento destino'] || ''})</div>
+        {bestCourier && (
+          <div className="mt-1.5 text-[8px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/50 rounded px-1.5 py-0.5 inline-flex items-center gap-0.5" title="Recomendación IA basada en tasa de entrega del departamento">
+            <span className="material-symbols-outlined text-[10px]">recommend</span>
+            {bestCourier.courier} ({bestCourier.rate.toFixed(0)}%)
+          </div>
         )}
+        <div className="mt-1">
+          {waUrl && (
+            <a href={waUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-emerald-500 hover:text-emerald-400 text-[10px] font-bold transition-colors">
+              <span className="material-symbols-outlined text-[12px]">chat</span> WhatsApp
+            </a>
+          )}
+        </div>
       </td>
       <td className="p-4 text-sm text-on-surface-variant truncate max-w-[200px]" title={order['producto']}>{order['producto'] || 'Desconocido'}</td>
       <td className="p-4 text-right">
