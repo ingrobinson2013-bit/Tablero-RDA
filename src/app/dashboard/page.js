@@ -814,7 +814,7 @@ export default function DashboardPage() {
                 <span className="text-[9px] font-label-mono text-primary/80 uppercase tracking-wider text-center">En Bodega</span>
                 {stats.bodegaSLA > 0 && (
                   <div className="absolute -top-2.5 -right-2.5 bg-error text-on-error text-[8px] font-bold px-1.5 py-0.5 rounded-full shadow-lg animate-pulse border border-error/50 whitespace-nowrap z-50">
-                    ⚠️ {stats.bodegaSLA} &gt;24h
+                    ⚠️ {stats.bodegaSLA} SLA
                   </div>
                 )}
               </div>
@@ -945,7 +945,7 @@ export default function DashboardPage() {
                 <span className="material-symbols-outlined text-error">hourglass_empty</span>
                 Alerta Crítica: Estancados en Bodega
               </h4>
-              <p className="text-on-surface-variant text-xs mt-1">Pedidos confirmados que llevan más de 24h sin ser despachados (Alto riesgo de cancelación)</p>
+              <p className="text-on-surface-variant text-xs mt-1">Pedidos sin despachar (&gt;24h) o en bodega de transportadora sin entregar (&gt;48h)</p>
             </div>
             <div className="flex gap-4">
               <span className="flex items-center gap-1.5 text-[10px] font-label-mono text-error uppercase bg-error/10 px-3 py-1 rounded-full border border-error/20 font-bold">
@@ -961,7 +961,7 @@ export default function DashboardPage() {
                   <th className="p-4 font-label-mono text-[10px] text-on-surface-variant uppercase">Fecha Orden</th>
                   <th className="p-4 font-label-mono text-[10px] text-on-surface-variant uppercase">Cliente</th>
                   <th className="p-4 font-label-mono text-[10px] text-on-surface-variant uppercase">Producto</th>
-                  <th className="p-4 font-label-mono text-[10px] text-on-surface-variant uppercase text-right">Horas sin guía</th>
+                  <th className="p-4 font-label-mono text-[10px] text-on-surface-variant uppercase text-right">Horas estancado</th>
                   <th className="p-4 font-label-mono text-[10px] text-on-surface-variant uppercase">Estado Dropi</th>
                   <th className="p-4 font-label-mono text-[10px] text-on-surface-variant uppercase">Historial de Gestión</th>
                   <th className="p-4 font-label-mono text-[10px] text-on-surface-variant uppercase text-center w-[120px]">Estado Operador</th>

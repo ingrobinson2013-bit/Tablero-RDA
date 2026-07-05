@@ -361,18 +361,31 @@ export function analyzeData(allRows, dateFilter = 'all', customStart = '', custo
       stats.exPending++;
     } else {
       stats.exBodega++;
-      if (jsDate) {
-        const orderDate = new Date(jsDate);
-        if (hourNum) orderDate.setHours(hourNum);
-        const diffHours = (Date.now() - orderDate.getTime()) / (1000 * 60 * 60);
-        if (diffHours > 24) {
-          stats.bodegaSLA++;
-          if (!stats.delayedOrders) stats.delayedOrders = [];
-          stats.delayedOrders.push({
-            ...row,
-            horas: Math.floor(diffHours)
-          });
-        }
+    }
+
+    // SLA de Estancados en Bodega (Alertas críticas)
+    // Se excluyen cancelados, entregados, devueltos y novedades (que ya tienen su propia sección)
+    const isActivo = !st.isCancelled && !st.isDelivered && !st.isReturned && !st.isNovedad;
+    if (isActivo && jsDate) {
+      const orderDate = new Date(jsDate);
+      if (hourNum) orderDate.setHours(hourNum);
+      const diffHours = (Date.now() - orderDate.getTime()) / (1000 * 60 * 60);
+
+      // Determinar si es un estado de bodega de la transportadora/correo
+      const isCourierBodega = rawStatus.toUpperCase().includes('BODEGA') || 
+                              rawStatus.toUpperCase() === 'ENTREGADO A TRANSPORTADORA';
+      
+      // Si ya está en bodega de la transportadora, el límite es 48 horas sin entregar.
+      // Si está en preparación, alistamiento, o pendiente en origen, el límite es 24 horas.
+      const limitHours = isCourierBodega ? 48 : 24;
+
+      if (diffHours > limitHours) {
+        stats.bodegaSLA++;
+        if (!stats.delayedOrders) stats.delayedOrders = [];
+        stats.delayedOrders.push({
+          ...row,
+          horas: Math.floor(diffHours)
+        });
       }
     }
 
