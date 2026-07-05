@@ -11,6 +11,12 @@ export default function FinanzasPage() {
   const [timeFrame, setTimeFrame] = useState('Semanal'); // 'Diario', 'Semanal', 'Mensual', 'Total'
   const [selectedPeriod, setSelectedPeriod] = useState('Total'); 
 
+  // Simulator state variables
+  const [simDeliveryRate, setSimDeliveryRate] = useState(65);
+  const [simCpa, setSimCpa] = useState(10780);
+  const [simPrice, setSimPrice] = useState(64000);
+  const [hasInitSim, setHasInitSim] = useState(false); 
+
   // --- Inteligencia de Adquisición Real (Dropi x Meta) ---
   const crossData = useMemo(() => {
     if (!gd?.chartSalesByDate) return [];
@@ -214,6 +220,40 @@ export default function FinanzasPage() {
   
   // Utilidad a Repartir (50% de la Utilidad Neta)
   const utilidadRepartible = utilidadNeta > 0 ? utilidadNeta * 0.50 : 0;
+
+  // Default values for simulation
+  const defaultDeliveryRate = Math.round(stats.deliveryRate || 65);
+  const defaultCpa = Math.round(funnelRealCpa || 10780);
+  const defaultPrice = Math.round(stats.confirmed > 0 ? stats.grossRevenue / stats.confirmed : 64300);
+
+  if (loaded && gd && !hasInitSim) {
+    setSimDeliveryRate(defaultDeliveryRate);
+    setSimCpa(defaultCpa);
+    setSimPrice(defaultPrice);
+    setHasInitSim(true);
+  }
+
+  // Unit variables for simulation
+  const cogsUnit = stats.delivered > 0 ? stats.cogs / stats.delivered : (stats.grossCogs / (stats.confirmed || 1));
+  const shippingUnit = stats.delivered > 0 ? stats.shipping / stats.delivered : (stats.grossShipping / (stats.confirmed || 1));
+  const devShippingUnit = stats.returned > 0 ? stats.shippingReturns / stats.returned : shippingUnit;
+  const commUnit = stats.delivered > 0 ? stats.commissions / stats.delivered : (stats.grossCommissions / (stats.confirmed || 1));
+
+  // Simulation calculations
+  const simDelivered = (simDeliveryRate / 100) * funnelConfirmed;
+  const simReturned = Math.max(0, funnelConfirmed - simDelivered);
+  const simRevenue = simDelivered * simPrice;
+  const simCogs = simDelivered * cogsUnit;
+  const simShipping = simDelivered * shippingUnit;
+  const simDevShipping = simReturned * devShippingUnit;
+  const simComm = simDelivered * commUnit;
+
+  const simMargenBruto = simRevenue - simCogs - simShipping - simDevShipping - simComm;
+  const simSpend = funnelOrders * simCpa;
+  const simPagoCOO = simDelivered * tarifaAplicada;
+  const simEbitda = simMargenBruto - simSpend - adminActual - simPagoCOO;
+  const simImpuestos = simEbitda > 0 ? simEbitda * 0.05 : 0;
+  const simUtilidadNeta = simEbitda - simImpuestos;
 
   // CFO Diagnosis Engine
   const getCFODiagnosis = () => {
@@ -705,6 +745,151 @@ export default function FinanzasPage() {
           </div>
         </div>
 
+      </div>
+
+      {/* Simulador Financiero: Qué Pasaría Si */}
+      <div className="glass-card rounded-premium border border-[#14B8A6]/20 bg-gradient-to-br from-surface to-surface-container-low/40 p-6 mt-6 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 bg-[#14B8A6]/5 rounded-full blur-2xl"></div>
+        
+        <div className="relative z-10 flex flex-col xl:flex-row gap-8">
+          {/* Sliders Control */}
+          <div className="flex-1 space-y-5">
+            <div>
+              <h4 className="font-label-mono font-bold text-[11px] uppercase tracking-wider text-primary mb-1 flex items-center gap-2">
+                <span className="material-symbols-outlined text-[16px]">tune</span>
+                Simulador de Rentabilidad "Qué Pasaría Si..."
+              </h4>
+              <p className="text-on-surface-variant text-xs">
+                Modifica las variables operativas críticas para simular la utilidad neta proyectada.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              {/* Slider 1: Tasa de Entrega */}
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-outline font-label-mono uppercase">Tasa de Entrega</span>
+                  <span className="font-bold text-emerald-600">{simDeliveryRate}%</span>
+                </div>
+                <input 
+                  type="range" 
+                  min="40" 
+                  max="95" 
+                  value={simDeliveryRate} 
+                  onChange={(e) => setSimDeliveryRate(parseInt(e.target.value))}
+                  className="w-full h-1 bg-outline-variant/30 rounded-lg appearance-none cursor-pointer accent-primary"
+                />
+                <div className="flex justify-between text-[9px] text-outline">
+                  <span>40% (Crítico)</span>
+                  <span>Actual: {defaultDeliveryRate}%</span>
+                  <span>95% (Excelente)</span>
+                </div>
+              </div>
+
+              {/* Slider 2: CPA Meta Ads */}
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-outline font-label-mono uppercase">CPA Meta Ads</span>
+                  <span className="font-bold text-amber-600">{fmt(simCpa)}</span>
+                </div>
+                <input 
+                  type="range" 
+                  min="5000" 
+                  max="25000" 
+                  step="500"
+                  value={simCpa} 
+                  onChange={(e) => setSimCpa(parseInt(e.target.value))}
+                  className="w-full h-1 bg-outline-variant/30 rounded-lg appearance-none cursor-pointer accent-primary"
+                />
+                <div className="flex justify-between text-[9px] text-outline">
+                  <span>$5.000 COP</span>
+                  <span>Actual: {fmt(defaultCpa)}</span>
+                  <span>$25.000 COP</span>
+                </div>
+              </div>
+
+              {/* Slider 3: Precio de Venta (AOV) */}
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-outline font-label-mono uppercase">Precio de Venta Promedio</span>
+                  <span className="font-bold text-primary">{fmt(simPrice)}</span>
+                </div>
+                <input 
+                  type="range" 
+                  min="40000" 
+                  max="120000" 
+                  step="1000"
+                  value={simPrice} 
+                  onChange={(e) => setSimPrice(parseInt(e.target.value))}
+                  className="w-full h-1 bg-outline-variant/30 rounded-lg appearance-none cursor-pointer accent-primary"
+                />
+                <div className="flex justify-between text-[9px] text-outline">
+                  <span>$40.000 COP</span>
+                  <span>Actual: {fmt(defaultPrice)}</span>
+                  <span>$120.000 COP</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button 
+                onClick={() => {
+                  setSimDeliveryRate(defaultDeliveryRate);
+                  setSimCpa(defaultCpa);
+                  setSimPrice(defaultPrice);
+                }}
+                className="text-[10px] font-label-mono font-bold uppercase text-outline hover:text-on-surface flex items-center gap-1 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[12px]">restart_alt</span>
+                Restablecer Valores Reales
+              </button>
+            </div>
+          </div>
+
+          {/* Results Summary Box */}
+          <div className="w-full xl:w-80 bg-surface-container-low p-5 rounded-2xl border border-outline-variant/40 flex flex-col justify-between">
+            <div>
+              <span className="text-[10px] font-label-mono uppercase text-outline block mb-2">Utilidad Neta Proyectada</span>
+              <div className={`text-3xl font-display-lg font-bold ${simUtilidadNeta >= 0 ? 'text-emerald-500' : 'text-error'} mb-1`}>
+                {fmt(simUtilidadNeta)}
+              </div>
+              <div className="flex items-center justify-between text-xs font-label-mono text-on-surface-variant pb-3 border-b border-outline-variant/30">
+                <span>Margen Neto Simulado:</span>
+                <span className={`font-bold ${simUtilidadNeta > 0 ? 'text-emerald-500' : 'text-error'}`}>
+                  {simRevenue > 0 ? ((simUtilidadNeta / simRevenue) * 100).toFixed(1) : 0}%
+                </span>
+              </div>
+
+              <div className="space-y-2 mt-4 text-xs">
+                <div className="flex justify-between items-center text-on-surface-variant">
+                  <span>Pedidos Entregados:</span>
+                  <span className="font-mono font-bold text-on-surface">{Math.round(simDelivered)} / {funnelConfirmed}</span>
+                </div>
+                <div className="flex justify-between items-center text-on-surface-variant">
+                  <span>Ingresos Proyectados:</span>
+                  <span className="font-mono font-bold text-on-surface">{fmt(simRevenue)}</span>
+                </div>
+                <div className="flex justify-between items-center text-on-surface-variant">
+                  <span>Inversión Meta Ads:</span>
+                  <span className="font-mono text-error font-bold">-{fmt(simSpend)}</span>
+                </div>
+                <div className="flex justify-between items-center text-on-surface-variant">
+                  <span>Fletes de Devolución:</span>
+                  <span className="font-mono text-error font-bold">-{fmt(simDevShipping)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 p-3 rounded-lg border text-[11px] leading-relaxed flex gap-1.5 bg-[#14B8A6]/5 border-[#14B8A6]/20 text-[#14B8A6]">
+              <span className="material-symbols-outlined text-[15px] flex-shrink-0">analytics</span>
+              <span>
+                {simUtilidadNeta > utilidadNeta ? 
+                  `¡Excelente! Este escenario aumenta tu ganancia libre mensual por ${fmt(simUtilidadNeta - utilidadNeta)}.` : 
+                  `Este escenario reduce tu utilidad actual por ${fmt(utilidadNeta - simUtilidadNeta)}.`}
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* CFO Wallet Reconciliation Audit */}
