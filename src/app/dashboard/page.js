@@ -719,7 +719,14 @@ export default function DashboardPage() {
               <span className="material-symbols-outlined text-primary/50 text-sm">account_balance</span>
             </div>
             <h3 className="text-3xl font-bold mt-1 text-primary">{fmt(stats.ganancia > 0 ? stats.ganancia : stats.netProfit)}</h3>
-            <p className="text-on-surface-variant text-[9px] mt-1">(Entregados ya pagados)</p>
+            <div className="flex flex-col text-on-surface-variant text-[9px] mt-1">
+              <span>(Entregados ya pagados)</span>
+              {bucketDelivered > 0 && (
+                <span className="text-primary font-bold mt-0.5">
+                  Promedio: {fmt((stats.ganancia > 0 ? stats.ganancia : stats.netProfit) / bucketDelivered)} / pedido
+                </span>
+              )}
+            </div>
             {filteredMetaSpend > 0 && (
               <div className="mt-2 pt-2 border-t border-[#14B8A6]/10 flex justify-between text-[10px] font-label-mono">
                 <span className="text-on-surface-variant">ROAS Real: <span className={realRoas < (stats.roasBreakEven || 0) ? 'text-red-600 font-bold' : 'text-emerald-600 font-bold'}>{realRoas.toFixed(2)}x</span></span>
@@ -943,7 +950,7 @@ export default function DashboardPage() {
             <div>
               <h4 className="text-xl font-bold flex items-center gap-2 text-error">
                 <span className="material-symbols-outlined text-error">hourglass_empty</span>
-                Alerta Crítica: Estancados en Bodega
+                Alerta Crítica: Estancados en Bodega ({stats.delayedOrders.length})
               </h4>
               <p className="text-on-surface-variant text-xs mt-1">Pedidos sin despachar (&gt;24h) o en bodega de transportadora sin entregar (&gt;48h)</p>
             </div>

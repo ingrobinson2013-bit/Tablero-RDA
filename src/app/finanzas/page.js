@@ -507,7 +507,14 @@ export default function FinanzasPage() {
             <h3 className={`text-[28px] font-display-lg font-bold mt-1 ${utilidadNeta >= 0 ? 'text-on-surface' : 'text-error'}`}>
               {fmt(utilidadNeta)}
             </h3>
-            <span className="text-[9px] font-label-mono text-on-surface-variant">Target de Negocio: &gt;15%</span>
+            <div className="flex flex-col text-[9px] font-label-mono text-on-surface-variant">
+              <span>Target de Negocio: &gt;15%</span>
+              {funnelDelivered > 0 && (
+                <span className="text-primary font-bold mt-0.5">
+                  Utilidad Promedio: {fmt(utilidadNeta / funnelDelivered)} / pedido
+                </span>
+              )}
+            </div>
           </div>
           <div className="flex justify-between items-end">
             <span className={`${(utilidadNeta/ingresosReales) >= 0.15 ? 'text-emerald-600' : 'text-red-600'} text-label-xs font-bold font-label-mono`}>
