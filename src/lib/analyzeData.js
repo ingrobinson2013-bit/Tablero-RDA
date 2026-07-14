@@ -366,8 +366,10 @@ export function analyzeData(allRows, dateFilter = 'all', customStart = '', custo
     }
 
     // SLA de Estancados en Bodega (Alertas críticas)
-    // Se excluyen cancelados, entregados, devueltos y novedades (que ya tienen su propia sección)
-    const isActivo = !st.isCancelled && !st.isDelivered && !st.isReturned && !st.isNovedad;
+    // Se excluyen cancelados, entregados, devueltos, novedades (que ya tienen su propia sección) y gestionados por el operador.
+    const opStatus = String(row['estado_gestion'] || 'Pendiente').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const isManaged = opStatus === 'ENTREGADO' || opStatus === 'DEVOLUCION' || opStatus === 'CANCELADO' || opStatus === 'SOLUCIONADO';
+    const isActivo = !st.isCancelled && !st.isDelivered && !st.isReturned && !st.isNovedad && !isManaged;
     if (isActivo && jsDate) {
       const orderDate = new Date(jsDate);
       if (hourNum) orderDate.setHours(hourNum);
