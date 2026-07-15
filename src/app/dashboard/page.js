@@ -172,6 +172,35 @@ function NovedadRow({ order, i }) {
     setSaving(false);
   };
 
+  const handleStatusChange = async (newEstado) => {
+    setEstado(newEstado);
+    setSaving(true);
+    setSaved(false);
+    try {
+      const res = await fetch('/api/update-novedad', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: order['id'],
+          historial_gestion: historial,
+          estado_gestion: newEstado
+        })
+      });
+      if (res.ok) {
+        setSaved(true);
+        order['estado_gestion'] = newEstado;
+        updateComment(order['id'], historial, newEstado);
+        setTimeout(() => setSaved(false), 2000);
+      } else {
+        alert('Error al guardar el estado');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error de conexión');
+    }
+    setSaving(false);
+  };
+
   const handleDelete = async () => {
     if (!confirm('¿Estás seguro de que deseas eliminar este pedido del sistema? Esta acción borrará permanentemente la orden de tu base de datos y ya no aparecerá en las alertas.')) {
       return;
@@ -256,7 +285,7 @@ function NovedadRow({ order, i }) {
             'bg-red-500/10 text-red-600 border-red-500/30'
           }`}
           value={estado}
-          onChange={(e) => setEstado(e.target.value)}
+          onChange={(e) => handleStatusChange(e.target.value)}
         >
           <option className="bg-surface text-on-surface" value="Pendiente">PENDIENTE</option>
           <option className="bg-surface text-on-surface" value="ADMITIDA">ADMITIDA</option>
@@ -332,6 +361,35 @@ export function DelayedRow({ order, i }) {
         setTimeout(() => setSaved(false), 2000);
       } else {
         alert('Error al guardar');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error de conexión');
+    }
+    setSaving(false);
+  };
+
+  const handleStatusChange = async (newEstado) => {
+    setEstado(newEstado);
+    setSaving(true);
+    setSaved(false);
+    try {
+      const res = await fetch('/api/update-novedad', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: order['id'],
+          historial_gestion: historial,
+          estado_gestion: newEstado
+        })
+      });
+      if (res.ok) {
+        setSaved(true);
+        order['estado_gestion'] = newEstado;
+        updateComment(order['id'], historial, newEstado);
+        setTimeout(() => setSaved(false), 2000);
+      } else {
+        alert('Error al guardar el estado');
       }
     } catch (err) {
       console.error(err);
@@ -426,7 +484,7 @@ export function DelayedRow({ order, i }) {
             'bg-blue-500/10 text-blue-600 border-blue-500/30'
           }`}
           value={estado}
-          onChange={(e) => setEstado(e.target.value)}
+          onChange={(e) => handleStatusChange(e.target.value)}
         >
           <option className="bg-surface text-on-surface" value="Pendiente">PENDIENTE</option>
           <option className="bg-surface text-on-surface" value="ADMITIDA">ADMITIDA</option>
@@ -471,7 +529,11 @@ export default function DashboardPage() {
     if (!rawRows) return [];
     return rawRows.filter(order => {
       const estatus = (order['estatus'] || '').toUpperCase();
-      const isSolved = (order['fue solucionada la novedad'] || '').toUpperCase() === 'SI' || estatus.includes('SOLUCIONADA');
+      const opStatus = String(order['estado_gestion'] || 'Pendiente').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      const isOperatorSolved = opStatus === 'ENTREGADO' || opStatus === 'DEVOLUCION' || opStatus === 'CANCELADO' || opStatus === 'SOLUCIONADO';
+      const isSolved = (order['fue solucionada la novedad'] || '').toUpperCase() === 'SI' || 
+                        estatus.includes('SOLUCIONADA') || 
+                        isOperatorSolved;
 
       // Calcular horas transcurridas desde la creación del pedido
       const rawDate = order['fecha'] || order['fecha de reporte'] || '';
