@@ -557,10 +557,10 @@ export default function DashboardPage() {
         diffHours = (Date.now() - orderDate.getTime()) / (1000 * 60 * 60);
       }
 
-      // Si es PENDIENTE, solo califica como novedad si lleva más de 24 horas sin guía
+      // Si es PENDIENTE, solo califica como novedad si lleva más de 24 horas sin guía y no está gestionado por el operador
       const isPending = estatus.includes('PENDIENTE');
       if (isPending) {
-        return diffHours > 24;
+        return diffHours > 24 && !isSolved;
       }
 
       const isNovedadState = estatus.includes('NOVEDAD') || estatus.includes('RECLAME') || estatus.includes('OFICINA') || estatus.includes('REENVIO') || estatus.includes('REENVÍO');
