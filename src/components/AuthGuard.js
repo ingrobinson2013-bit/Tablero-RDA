@@ -1,20 +1,15 @@
 "use client";
 import { useData } from '@/context/DataContext';
 import LoginScreen from './LoginScreen';
-import { useEffect, useState } from 'react';
 
 export default function AuthGuard({ children }) {
-  const { role } = useData();
-  const [mounted, setMounted] = useState(false);
+  const { role, authChecked } = useData();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
+  if (!authChecked) {
     return (
-      <div className="fixed inset-0 bg-slate-950 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+      <div className="fixed inset-0 bg-slate-950 flex flex-col items-center justify-center gap-3">
+        <div className="w-9 h-9 border-4 border-[#14B8A6] border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-xs font-mono text-slate-400">Verificando sesión segura...</p>
       </div>
     );
   }

@@ -21,6 +21,7 @@ export default function Sidebar() {
     {
       title: "Operaciones",
       items: [
+        { name: 'CRM Kanban Pedidos', path: '/crm', icon: 'view_kanban' },
         { name: 'Motor de Pedidos', path: '/ventas', icon: 'package_2' },
         { name: 'Flota Logística', path: '/logistica', icon: 'local_shipping' },
         { name: 'Rendimiento Operadores', path: '/operadores', icon: 'support_agent' },

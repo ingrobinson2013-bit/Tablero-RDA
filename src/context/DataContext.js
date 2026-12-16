@@ -65,8 +65,10 @@ function mapDBToExcel(dbRow) {
 export function DataProvider({ children }) {
   const [state, setState] = useState({
     role:         null, // null = No logueado, 'CEO' o 'VENDEDORA'
+    user:         null,
+    authChecked:  false,
     loaded:       false,
-    loading:      true,
+    loading:      false,
     uploading:    false,
     syncingDropi: false,
     lastDropiSync: null,
@@ -86,7 +88,10 @@ export function DataProvider({ children }) {
   });
 
   const toggleRole = useCallback(() => {
-    setState(s => ({ ...s, role: s.role === 'CEO' ? 'VENDEDORA' : 'CEO' }));
+    setState(s => {
+      if (s.user?.role !== 'CEO') return s;
+      return { ...s, role: s.role === 'CEO' ? 'VENDEDORA' : 'CEO' };
+    });
   }, []);
 
   const setRole = useCallback((newRole) => {
@@ -201,10 +206,60 @@ export function DataProvider({ children }) {
     }
   }, []);
 
-  // Carga inicial
+  // Verificar sesión real en servidor al cargar (HttpOnly cookie)
   useEffect(() => {
-    loadFromDB();
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        const auth = await res.json();
+        if (!active) return;
+        if (auth?.authenticated && auth?.user) {
+          setState(s => ({ ...s, user: auth.user, role: auth.user.role, authChecked: true }));
+          loadFromDB();
+        } else {
+          setState(s => ({ ...s, user: null, role: null, authChecked: true, loading: false }));
+        }
+      } catch {
+        if (active) setState(s => ({ ...s, user: null, role: null, authChecked: true, loading: false }));
+      }
+    })();
+    return () => { active = false; };
   }, [loadFromDB]);
+
+  const login = useCallback(async (email, password) => {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (res.ok && data?.ok && data?.user) {
+      setState(s => ({ ...s, user: data.user, role: data.user.role, authChecked: true }));
+      loadFromDB();
+      return { ok: true, user: data.user };
+    }
+    return { ok: false, error: data?.error || 'Credenciales inválidas' };
+  }, [loadFromDB]);
+
+  const logout = useCallback(async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+    setState(s => ({
+      ...s,
+      role: null,
+      user: null,
+      loaded: false,
+      loading: false,
+      data: null,
+      rawRows: null,
+      metaData: null,
+      commentsMap: {},
+    }));
+  }, []);
 
   const loadFile = useCallback(async (file) => {
     if (!file) return;
@@ -380,12 +435,38 @@ export function DataProvider({ children }) {
     }
   }, [loadFromDB]);
 
+  const updateOrderCrm = useCallback((id, patch = {}) => {
+    setState(s => {
+      const newCommentsMap = { ...s.commentsMap };
+      if (patch.historial_gestion !== undefined || patch.estado_gestion !== undefined) {
+        newCommentsMap[id] = {
+          historial_gestion: patch.historial_gestion ?? newCommentsMap[id]?.historial_gestion ?? '',
+          estado_gestion: patch.estado_gestion ?? newCommentsMap[id]?.estado_gestion ?? 'Pendiente',
+        };
+      }
+      const newRawRows = s.rawRows ? s.rawRows.map(row => {
+        const idKey = Object.keys(row).find(k => k.toLowerCase().trim() === 'id');
+        const rowId = idKey ? String(row[idKey] || '').trim() : '';
+        if (rowId === String(id)) {
+          return {
+            ...row,
+            ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
+            ...(patch.historial_gestion !== undefined ? { historial_gestion: patch.historial_gestion } : {}),
+            ...(patch.estado_gestion !== undefined ? { estado_gestion: patch.estado_gestion } : {}),
+          };
+        }
+        return row;
+      }) : null;
+      return { ...s, commentsMap: newCommentsMap, rawRows: newRawRows };
+    });
+  }, []);
+
   const reset = useCallback(() => {
-    setState({ loaded: false, loading: false, uploading: false, syncingDropi: false, lastDropiSync: null, uploadResult: null, fileName: '', data: null, rawRows: null, error: null, dateFilter: 'all', commentsMap: {} });
+    setState(s => ({ ...s, loaded: false, loading: false, uploading: false, syncingDropi: false, lastDropiSync: null, uploadResult: null, fileName: '', data: null, rawRows: null, error: null, dateFilter: 'all', commentsMap: {} }));
   }, []);
 
   return (
-    <DataContext.Provider value={{ ...state, loadFile, pushToSupabase, syncFromDropiMCP, loadFromDB, reset, toggleRole, setRole, setDateFilter, updateComment, deleteOrder }}>
+    <DataContext.Provider value={{ ...state, login, logout, loadFile, pushToSupabase, syncFromDropiMCP, loadFromDB, reset, toggleRole, setRole, setDateFilter, updateComment, updateOrderCrm, deleteOrder }}>
       {children}
     </DataContext.Provider>
   );
