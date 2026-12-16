@@ -252,6 +252,15 @@ CREATE INDEX IF NOT EXISTS idx_dropi_week_key ON dropi_orders (week_key);
 CREATE INDEX IF NOT EXISTS idx_dropi_ciudad ON dropi_orders (ciudad_destino);
 CREATE INDEX IF NOT EXISTS idx_dropi_transportadora ON dropi_orders (transportadora);
 CREATE INDEX IF NOT EXISTS idx_dropi_sku ON dropi_orders (sku);
+
+CREATE TABLE IF NOT EXISTS crm_lead_cards (
+  id TEXT PRIMARY KEY,
+  tags TEXT DEFAULT '',
+  estado_gestion TEXT DEFAULT '',
+  historial_gestion TEXT DEFAULT '',
+  archived BOOLEAN DEFAULT FALSE,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
 `;
 
 /**

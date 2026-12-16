@@ -78,6 +78,7 @@ export function DataProvider({ children }) {
     data:         null,
     rawRows:      null,
     metaData:     null,
+    metaAccount:  null,
     error:        null,
     dateFilter:   'all', // 'today', 'yesterday', 'this_week', 'this_month', 'all', 'custom'
     customDateStart: '',
@@ -152,6 +153,7 @@ export function DataProvider({ children }) {
       if (!resDb.ok) throw new Error(resultDb.error || 'Error al conectar con la base de datos');
       
       const metaData = resultMeta.configured ? resultMeta.data : null;
+      const metaAccount = resultMeta.configured ? resultMeta.account || null : null;
 
       if (resultDb.records && resultDb.records.length > 0) {
         console.log(`[NODIA OPS] Cargados ${resultDb.records.length} registros desde GCP PostgreSQL`);
@@ -180,6 +182,7 @@ export function DataProvider({ children }) {
           data:        analyzed,
           rawRows:     excelRows,
           metaData:    metaData,
+          metaAccount: metaAccount,
           commentsMap: commentsMap,
           error:       null,
         }));
@@ -191,6 +194,7 @@ export function DataProvider({ children }) {
           loading:     false,
           fileName:    '',
           metaData:    metaData,
+          metaAccount: metaAccount,
           commentsMap: {},
           error:       null
         }));
@@ -257,6 +261,7 @@ export function DataProvider({ children }) {
       data: null,
       rawRows: null,
       metaData: null,
+      metaAccount: null,
       commentsMap: {},
     }));
   }, []);

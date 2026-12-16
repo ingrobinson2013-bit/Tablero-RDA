@@ -5,6 +5,7 @@ import Sidebar from '@/components/Sidebar';
 import LiveStreamFooter from '@/components/LiveStreamFooter';
 import RoleSwitcher from '@/components/RoleSwitcher';
 import AuthGuard from '@/components/AuthGuard';
+import TopStatusPills from '@/components/TopStatusPills';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist' });
 
@@ -49,29 +50,7 @@ export default function RootLayout({ children }) {
               
               <div className="flex items-center gap-6">
                 {/* Status Center */}
-                <div className="hidden lg:flex items-center gap-6 pr-6 border-r border-outline-variant">
-                  <div className="flex flex-col items-end">
-                    <span className="text-[9px] font-label-mono uppercase text-outline">Meta API</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 bg-secondary rounded-full"></span>
-                      <span className="text-xs font-bold">Estable</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <span className="text-[9px] font-label-mono uppercase text-outline">GCP PG17</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 bg-secondary rounded-full"></span>
-                      <span className="text-xs font-bold">99.9%</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <span className="text-[9px] font-label-mono uppercase text-outline">Logística</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 bg-error rounded-full animate-pulse"></span>
-                      <span className="text-xs font-bold">Retrasado</span>
-                    </div>
-                  </div>
-                </div>
+                <TopStatusPills />
                 
                 <div className="flex items-center gap-3">
                   <button className="p-2 hover:bg-surface-container-high rounded-full relative">

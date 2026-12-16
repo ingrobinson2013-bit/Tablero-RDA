@@ -10,6 +10,7 @@ export default function MetaAdsPage() {
   const { loaded, data: gd, role, dateFilter, customDateStart, customDateEnd } = useData();
   
   const [campaigns, setCampaigns] = useState([]);
+  const [account, setAccount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -55,6 +56,7 @@ export default function MetaAdsPage() {
         if (!res.ok) throw new Error(result.error || 'Error al obtener campañas');
         
         setCampaigns(result.campaigns || []);
+        setAccount(result.account || null);
         setError(null);
       } catch (err) {
         console.error('Error in Meta campaigns:', err);
@@ -118,10 +120,33 @@ export default function MetaAdsPage() {
           </h1>
           <p className="text-on-surface-variant text-sm mt-0.5">Mapeo de campañas, presupuestos y conversiones en vivo</p>
         </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary rounded-full border border-primary/20">
-          <span className="text-[10px] font-bold tracking-wider font-label-mono uppercase">Conectado a Graph API</span>
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${
+          account && account.status && account.status !== 1
+            ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+            : 'bg-primary/10 text-primary border-primary/20'
+        }`}>
+          <span className="text-[10px] font-bold tracking-wider font-label-mono uppercase">
+            {account ? `${account.name} · ${account.id}` : 'Graph API v21.0'}
+          </span>
         </div>
       </div>
+
+      {account && account.status && account.status !== 1 && (
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-amber-300 font-extrabold text-sm">
+              <span className="material-symbols-outlined text-lg">warning</span>
+              Cuenta Meta conectada actualmente: {account.name} ({account.id}) — {account.statusLabel}
+            </div>
+            <p className="text-xs text-slate-300">
+              Esta cuenta aparece en estado <strong>{account.statusLabel}</strong> y con <strong>0 COP</strong> de gasto reciente en Meta Ads. Para ver el ROAS y campañas reales de <strong>AVIPET BioLab</strong>, actualiza tus 2 secretos en GCP Secret Manager con el <code className="px-1.5 py-0.5 rounded bg-slate-900 text-amber-200">Ad Account ID (act_...)</code> y un <code className="px-1.5 py-0.5 rounded bg-slate-900 text-amber-200">Token de Usuario del Sistema</code> con permisos <code className="px-1.5 py-0.5 rounded bg-slate-900 text-amber-200">ads_read</code> + <code className="px-1.5 py-0.5 rounded bg-slate-900 text-amber-200">read_insights</code>.
+            </p>
+          </div>
+          <span className="px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap self-start sm:self-center">
+            {account.statusLabel}
+          </span>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex flex-col items-center justify-center p-20 text-outline">
