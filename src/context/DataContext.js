@@ -68,6 +68,8 @@ export function DataProvider({ children }) {
     loaded:       false,
     loading:      true,
     uploading:    false,
+    syncingDropi: false,
+    lastDropiSync: null,
     uploadResult: null,
     fileName:     '',
     lastUpload:   null,
@@ -355,12 +357,35 @@ export function DataProvider({ children }) {
     });
   }, []);
 
+  // Sincronización automática en vivo desde Dropi MCP (vía n8n) -> Supabase dropi_orders
+  const syncFromDropiMCP = useCallback(async (days = 85) => {
+    setState(s => ({ ...s, syncingDropi: true, error: null }));
+    try {
+      const res = await fetch('/api/sync-dropi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ days }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.ok) {
+        throw new Error(result.error || 'Error sincronizando Dropi MCP');
+      }
+      await loadFromDB();
+      setState(s => ({ ...s, syncingDropi: false, lastDropiSync: result, error: null }));
+      return result;
+    } catch (err) {
+      console.error('[NODIA OPS] syncFromDropiMCP error:', err);
+      setState(s => ({ ...s, syncingDropi: false, error: err.message || 'Error sincronizando Dropi MCP' }));
+      return { ok: false, error: err.message };
+    }
+  }, [loadFromDB]);
+
   const reset = useCallback(() => {
-    setState({ loaded: false, loading: false, uploading: false, uploadResult: null, fileName: '', data: null, rawRows: null, error: null, dateFilter: 'all', commentsMap: {} });
+    setState({ loaded: false, loading: false, uploading: false, syncingDropi: false, lastDropiSync: null, uploadResult: null, fileName: '', data: null, rawRows: null, error: null, dateFilter: 'all', commentsMap: {} });
   }, []);
 
   return (
-    <DataContext.Provider value={{ ...state, loadFile, pushToSupabase, reset, toggleRole, setRole, setDateFilter, updateComment, deleteOrder }}>
+    <DataContext.Provider value={{ ...state, loadFile, pushToSupabase, syncFromDropiMCP, loadFromDB, reset, toggleRole, setRole, setDateFilter, updateComment, deleteOrder }}>
       {children}
     </DataContext.Provider>
   );

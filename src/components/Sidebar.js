@@ -6,7 +6,7 @@ import { useRef } from 'react';
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const { loaded, loadFile, uploading } = useData();
+  const { loaded, loadFile, uploading, syncingDropi, syncFromDropiMCP, lastDropiSync } = useData();
   const fileInputRef = useRef(null);
 
     const navSections = [
@@ -29,6 +29,7 @@ export default function Sidebar() {
     {
       title: "Inteligencia IA",
       items: [
+        { name: 'SalvaOrden IA · MCP', path: '/salvaorden', icon: 'auto_awesome' },
         { name: 'Centro de Insights', path: '/devoluciones', icon: 'psychology' },
         { name: 'Mapeo de Ciudades', path: '/ciudades', icon: 'location_on' },
         { name: 'Ops Predictivas', path: '/productos', icon: 'query_stats' },
@@ -92,14 +93,29 @@ export default function Sidebar() {
               </span>
             )}
           </div>
-          <button 
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="w-full bg-[#14B8A6]/10 border border-[#14B8A6]/20 text-[#14B8A6] py-2 rounded-lg font-bold text-xs hover:bg-[#14B8A6]/20 transition-all flex justify-center items-center gap-2"
-          >
-            <span className="material-symbols-outlined text-sm">{uploading ? 'sync' : 'cloud_upload'}</span>
-            {uploading ? 'PROCESANDO...' : 'CARGAR DATOS'}
-          </button>
+          <div className="space-y-2">
+            <button
+              onClick={() => syncFromDropiMCP(85)}
+              disabled={syncingDropi || uploading}
+              className="w-full bg-[#14B8A6] text-[#0F172A] py-2 rounded-lg font-extrabold text-xs hover:bg-[#0d9488] hover:text-white transition-all flex justify-center items-center gap-1.5 shadow-md shadow-teal-950/40 disabled:opacity-60 cursor-pointer"
+            >
+              <span className={`material-symbols-outlined text-sm ${syncingDropi ? 'animate-spin' : ''}`}>sync</span>
+              {syncingDropi ? 'SINCRONIZANDO MCP...' : 'SYNC DROPI MCP'}
+            </button>
+            {lastDropiSync?.ok && (
+              <p className="text-[10px] text-center text-teal-400 font-mono">
+                ✓ {lastDropiSync.synced} órdenes ({lastDropiSync.newOrders} nuevas)
+              </p>
+            )}
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading || syncingDropi}
+              className="w-full bg-white/5 border border-white/10 text-slate-300 py-1.5 rounded-lg font-semibold text-[11px] hover:bg-white/10 transition-all flex justify-center items-center gap-1.5 cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">{uploading ? 'sync' : 'cloud_upload'}</span>
+              {uploading ? 'PROCESANDO...' : 'SUBIR EXCEL'}
+            </button>
+          </div>
           <input type="file" accept=".xlsx, .xls" className="hidden" ref={fileInputRef} onChange={handleFileUpload} />
         </div>
 
