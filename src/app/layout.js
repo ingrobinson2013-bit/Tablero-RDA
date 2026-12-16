@@ -58,7 +58,7 @@ export default function RootLayout({ children }) {
                     </div>
                   </div>
                   <div className="flex flex-col items-end">
-                    <span className="text-[9px] font-label-mono uppercase text-outline">Supabase</span>
+                    <span className="text-[9px] font-label-mono uppercase text-outline">GCP PG17</span>
                     <div className="flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 bg-secondary rounded-full"></span>
                       <span className="text-xs font-bold">99.9%</span>

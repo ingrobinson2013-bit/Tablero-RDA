@@ -5,7 +5,7 @@ import { analyzeData } from '@/lib/analyzeData';
 
 const DataContext = createContext(null);
 
-// Mapeo inverso: Supabase DB -> Excel Columns (lo que espera analyzeData)
+// Mapeo inverso: GCP PostgreSQL DB -> Excel Columns (lo que espera analyzeData)
 function mapDBToExcel(dbRow) {
   return {
     'id': dbRow.id,
@@ -137,7 +137,7 @@ export function DataProvider({ children }) {
     }
   }, [state.rawRows, state.dateFilter, state.customDateStart, state.customDateEnd]);
 
-  // Carga desde Supabase y Meta
+  // Carga desde GCP PostgreSQL y Meta
   const loadFromDB = useCallback(async () => {
     try {
       setState(s => ({ ...s, loading: true, error: null }));
@@ -154,9 +154,9 @@ export function DataProvider({ children }) {
       const metaData = resultMeta.configured ? resultMeta.data : null;
 
       if (resultDb.records && resultDb.records.length > 0) {
-        console.log(`[NODIA OPS] Cargados ${resultDb.records.length} registros desde Supabase`);
+        console.log(`[NODIA OPS] Cargados ${resultDb.records.length} registros desde GCP PostgreSQL`);
         
-        // Crear mapa de comentarios y estados de gestión de Supabase
+        // Crear mapa de comentarios y estados de gestión de GCP PostgreSQL
         const commentsMap = {};
         resultDb.records.forEach(r => {
           if (r.historial_gestion || r.estado_gestion) {
@@ -201,7 +201,7 @@ export function DataProvider({ children }) {
         ...s,
         loaded:  true,
         loading: false,
-        error:   err.message || 'Error al cargar de Supabase. Sube el Excel manualmente.',
+        error:   err.message || 'Error al cargar de GCP PostgreSQL. Sube el Excel manualmente.',
       }));
     }
   }, []);
@@ -288,7 +288,7 @@ export function DataProvider({ children }) {
           return s;
         });
 
-        // Fusionar comentarios existentes desde Supabase en las filas del Excel recién cargado
+        // Fusionar comentarios existentes desde GCP PostgreSQL en las filas del Excel recién cargado
         const mergedRows = rows.map(row => {
           const idKey = Object.keys(row).find(k => k.toLowerCase().trim() === 'id');
           const id = idKey ? String(row[idKey] || '').trim() : '';
@@ -303,7 +303,7 @@ export function DataProvider({ children }) {
           return row;
         });
 
-        // Transformar y subir a Supabase automáticamente
+        // Transformar y subir a GCP PostgreSQL automáticamente
         const { transformRows } = await import('@/lib/uploadToSupabase');
         const records = transformRows(mergedRows, file.name);
 
@@ -314,9 +314,9 @@ export function DataProvider({ children }) {
         });
 
         const result = await res.json();
-        if (!res.ok) throw new Error(result.error || 'Error al subir los datos a Supabase');
+        if (!res.ok) throw new Error(result.error || 'Error al subir los datos a GCP PostgreSQL');
 
-        // Recargar desde Supabase para asegurar sincronía
+        // Recargar desde GCP PostgreSQL para asegurar sincronía
         await loadFromDB();
 
         setState(s => ({
@@ -329,13 +329,13 @@ export function DataProvider({ children }) {
       } catch (err) {
         console.error('[NODIA OPS] Error al procesar y subir Excel:', err);
         setState(s => ({ ...s, loading: false, uploading: false, error: err.message || 'Error al procesar el archivo.' }));
-        alert('ERROR AL SUBIR A SUPABASE: ' + (err.message || 'Error desconocido'));
+        alert('ERROR AL SUBIR A GCP POSTGRESQL: ' + (err.message || 'Error desconocido'));
       }
     };
     reader.readAsArrayBuffer(file);
   }, [loadFromDB]);
 
-  // Subir datos a Supabase via API Route del servidor
+  // Subir datos a GCP PostgreSQL via API Route del servidor
   const pushToSupabase = useCallback(async () => {
     if (!state.rawRows?.length) {
       alert('No hay datos cargados para subir.');
@@ -343,7 +343,7 @@ export function DataProvider({ children }) {
     }
     setState(s => ({ ...s, uploading: true, uploadResult: null }));
     try {
-      // Transformar filas al formato Supabase antes de enviar
+      // Transformar filas al formato PostgreSQL antes de enviar
       const { transformRows } = await import('@/lib/uploadToSupabase');
       const records = transformRows(state.rawRows, state.fileName);
 
@@ -412,7 +412,7 @@ export function DataProvider({ children }) {
     });
   }, []);
 
-  // Sincronización automática en vivo desde Dropi MCP (vía n8n) -> Supabase dropi_orders
+  // Sincronización automática en vivo desde Dropi MCP (vía n8n) -> GCP PostgreSQL dropi_orders
   const syncFromDropiMCP = useCallback(async (days = 85) => {
     setState(s => ({ ...s, syncingDropi: true, error: null }));
     try {

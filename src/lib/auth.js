@@ -29,7 +29,7 @@ function fromBase64Url(str) {
 }
 
 function getSecretKeyString() {
-  const secret = process.env.AUTH_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || 'nodia-ops-dev-fallback-secret-2026';
+  const secret = process.env.AUTH_SECRET || 'nodia-ops-dev-fallback-secret-2026';
   return String(secret);
 }
 

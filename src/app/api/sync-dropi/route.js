@@ -1,21 +1,12 @@
 // API Route — servidor Next.js
 // POST /api/sync-dropi
-// Sincroniza en vivo órdenes desde Dropi MCP (vía n8n) → Supabase dropi_orders
-// Preserva historial_gestion, estado_gestion y campos financieros detallados existentes.
+// Sincroniza en vivo órdenes desde Dropi MCP (vía n8n) -> GCP PostgreSQL 17 (dropi_orders)
+// Preserva tags, historial_gestion, estado_gestion y campos financieros detallados existentes.
 
-import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { query, upsertDropiOrders } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
-
-function getServiceClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error('Supabase service env vars not set');
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 function getWeekKey(dateStr) {
   if (!dateStr) return null;
@@ -70,21 +61,24 @@ export async function POST(request) {
     const mcpOrders = Array.isArray(payload?.orders) ? payload.orders : [];
 
     if (!mcpOrders.length) {
-      return NextResponse.json({ ok: true, synced: 0, newOrders: 0, updatedOrders: 0, syncedAt: new Date().toISOString() });
+      return NextResponse.json({
+        ok: true,
+        synced: 0,
+        newOrders: 0,
+        updatedOrders: 0,
+        syncedAt: new Date().toISOString(),
+      });
     }
 
-    const supabase = getServiceClient();
     const ids = mcpOrders.map((o) => String(o.order_id || o.id || '').trim()).filter(Boolean);
 
-    // Leer filas existentes para no pisar datos financieros detallados ni comentarios de gestión
-    const { data: existingRows, error: fetchErr } = await supabase
-      .from('dropi_orders')
-      .select('id, ganancia, precio_flete, precio_proveedor, precio_proveedor_x_cantidad, producto, sku, departamento_destino, direccion, novedad, historial_gestion, estado_gestion')
-      .in('id', ids);
-
-    if (fetchErr) {
-      return NextResponse.json({ ok: false, error: fetchErr.message }, { status: 500 });
-    }
+    const { rows: existingRows } = await query(
+      `SELECT id, cantidad, ganancia, precio_flete, precio_proveedor, precio_proveedor_x_cantidad,
+              producto, sku, departamento_destino, direccion, novedad, tags, historial_gestion, estado_gestion
+       FROM dropi_orders
+       WHERE id = ANY($1::text[])`,
+      [ids]
+    );
 
     const existingMap = {};
     for (const row of existingRows || []) {
@@ -132,17 +126,21 @@ export async function POST(request) {
         };
 
         if (prev) {
-          // Mantener columnas enriquecidas del histórico si existen
           return {
             ...base,
             departamento_destino: prev.departamento_destino || '',
             direccion: prev.direccion || '',
             producto: prev.producto || 'AVIPET BioLab - Dermo & Gut Superboost',
             sku: prev.sku || 'BIO-DERMO-250G',
-            precio_flete: Number(prev.precio_flete || 0) > 0 ? prev.precio_flete : defaultFlete,
-            precio_proveedor: Number(prev.precio_proveedor || 0) > 0 ? prev.precio_proveedor : 17000,
-            precio_proveedor_x_cantidad: Number(prev.precio_proveedor_x_cantidad || 0) > 0 ? prev.precio_proveedor_x_cantidad : defaultCogs,
-            ganancia: Number(prev.ganancia || 0) > 0 ? prev.ganancia : estGanancia,
+            cantidad: Math.max(1, Number(prev.cantidad || qty || 1)),
+            precio_flete: Number(prev.precio_flete || 0) > 0 ? Number(prev.precio_flete) : defaultFlete,
+            precio_proveedor: Number(prev.precio_proveedor || 0) > 0 ? Number(prev.precio_proveedor) : 17000,
+            precio_proveedor_x_cantidad:
+              Number(prev.precio_proveedor_x_cantidad || 0) > 0 ? Number(prev.precio_proveedor_x_cantidad) : defaultCogs,
+            ganancia: Number(prev.ganancia || 0) > 0 ? Number(prev.ganancia) : estGanancia,
+            tags: prev.tags || '',
+            historial_gestion: prev.historial_gestion || '',
+            estado_gestion: prev.estado_gestion || '',
           };
         }
 
@@ -161,17 +159,15 @@ export async function POST(request) {
       })
       .filter(Boolean);
 
-    const { error: upsertErr } = await supabase
-      .from('dropi_orders')
-      .upsert(records, { onConflict: 'id', ignoreDuplicates: false });
+    const { inserted, errors } = await upsertDropiOrders(records, { batchSize: 100 });
 
-    if (upsertErr) {
-      return NextResponse.json({ ok: false, error: upsertErr.message }, { status: 500 });
+    if (errors.length > 0 && inserted === 0) {
+      return NextResponse.json({ ok: false, error: errors[0].error || 'Error guardando en GCP PostgreSQL' }, { status: 500 });
     }
 
     return NextResponse.json({
       ok: true,
-      synced: records.length,
+      synced: inserted,
       newOrders,
       updatedOrders,
       syncedAt: nowIso,

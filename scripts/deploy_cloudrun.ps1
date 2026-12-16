@@ -48,9 +48,7 @@ $envVars = "^|^" + (@(
 ) -join "|")
 
 $secretsArg = (@(
-    "NEXT_PUBLIC_SUPABASE_URL=nodia-ops-supabase-url:latest",
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY=nodia-ops-supabase-anon-key:latest",
-    "SUPABASE_SERVICE_ROLE_KEY=nodia-ops-supabase-service-key:latest",
+    "DB_URL=avi-db-url-prod:latest",
     "META_AD_ACCOUNT_ID=nodia-ops-meta-ad-account:latest",
     "META_ACCESS_TOKEN=nodia-ops-meta-access-token:latest",
     "AUTH_SECRET=nodia-ops-auth-secret:latest",
@@ -60,7 +58,7 @@ $secretsArg = (@(
     "N8N_BIOLAB_WEBHOOK_SECRET=nodia-ops-n8n-secret:latest"
 ) -join ",")
 
-Write-Host "=== [2/4] Desplegando Cloud Run Gen 2 '$Service' (min=0, ~0 USD/mes) ===" -ForegroundColor Cyan
+Write-Host "=== [2/4] Desplegando Cloud Run Gen 2 '$Service' (Direct VPC Egress a PG17, min=0) ===" -ForegroundColor Cyan
 gcloud run deploy $Service `
     --project=$ProjectId `
     --region=$Region `
@@ -68,6 +66,9 @@ gcloud run deploy $Service `
     --platform=managed `
     --execution-environment=gen2 `
     --service-account=$SaEmail `
+    --network=avipetapp-vpc `
+    --subnet=avipetapp-subnet-usc1 `
+    --vpc-egress=private-ranges-only `
     --allow-unauthenticated `
     --port=8080 `
     --memory=512Mi `
@@ -81,6 +82,21 @@ gcloud run deploy $Service `
     --set-secrets="$secretsArg" `
     --quiet
 Assert-Ok "run deploy $Service"
+
+$latestRev = gcloud run services describe $Service --project=$ProjectId --region=$Region --format="value(status.latestReadyRevisionName)" --quiet
+$trafficRev = gcloud run services describe $Service --project=$ProjectId --region=$Region --format="value(status.traffic[0].revisionName)" --quiet
+$trafficPct = gcloud run services describe $Service --project=$ProjectId --region=$Region --format="value(status.traffic[0].percent)" --quiet
+if ($trafficRev -ne $latestRev -or $trafficPct -ne "100") {
+    Write-Host "  Promoviendo 100% trafico hacia $latestRev..." -ForegroundColor Yellow
+    gcloud run services update-traffic $Service `
+        --project=$ProjectId `
+        --region=$Region `
+        --to-revisions="$latestRev=100" `
+        --clear-tags `
+        --quiet
+} else {
+    Write-Host "  Trafico confirmado: 100% -> $latestRev" -ForegroundColor Green
+}
 
 Write-Host "=== [3/4] Limpieza FinOps Artifact Registry ===" -ForegroundColor Cyan
 $oldDigests = gcloud artifacts docker images list $RepoUri --include-tags --sort-by="~UPDATE_TIME" --format="value(version)" --quiet 2>$null

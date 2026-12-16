@@ -1,20 +1,11 @@
 // API Route — servidor Next.js
 // POST /api/crm/update
-// Persiste cambios del CRM Kanban (columna estado_gestion, etiquetas tags, notas historial_gestion) en Supabase dropi_orders
+// Persiste cambios del CRM Kanban (estado_gestion, tags, historial_gestion) en GCP PostgreSQL 17
 
-import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { query } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
-
-function getServiceClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error('Supabase service env vars not set');
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
 export async function POST(request) {
   try {
@@ -29,28 +20,28 @@ export async function POST(request) {
     if (body.estado_gestion !== undefined) patch.estado_gestion = String(body.estado_gestion || '').trim();
     if (body.historial_gestion !== undefined) patch.historial_gestion = String(body.historial_gestion || '').trim();
 
-    if (Object.keys(patch).length === 0) {
+    const entries = Object.entries(patch);
+    if (entries.length === 0) {
       return NextResponse.json({ ok: false, error: 'Nada para actualizar' }, { status: 400 });
     }
 
-    const supabase = getServiceClient();
-    const { error } = await supabase
-      .from('dropi_orders')
-      .update(patch)
-      .eq('id', id);
+    const setClauses = entries.map(([col], idx) => `"${col}" = $${idx + 1}`);
+    const params = entries.map(([, val]) => val);
+    params.push(id);
 
-    if (error) {
-      // Si historial_gestion/estado_gestion no existen como columna, reintentar solo con tags
-      if (patch.tags !== undefined && Object.keys(patch).length > 1) {
-        const retry = await supabase.from('dropi_orders').update({ tags: patch.tags }).eq('id', id);
-        if (!retry.error) {
-          return NextResponse.json({ ok: true, id, patch: { tags: patch.tags }, partial: true });
-        }
-      }
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    const { rows, rowCount } = await query(
+      `UPDATE dropi_orders
+       SET ${setClauses.join(', ')}
+       WHERE id = $${params.length}
+       RETURNING id, tags, estado_gestion, historial_gestion`,
+      params
+    );
+
+    if (rowCount === 0) {
+      return NextResponse.json({ ok: false, error: 'Orden no encontrada' }, { status: 404 });
     }
 
-    return NextResponse.json({ ok: true, id, patch });
+    return NextResponse.json({ ok: true, id, patch, record: rows[0] });
   } catch (err) {
     console.error('[NODIA OPS] /api/crm/update error:', err);
     return NextResponse.json({ ok: false, error: err.message || 'Error guardando CRM' }, { status: 500 });

@@ -131,6 +131,8 @@ function transformRow(row, colMap, batchName) {
     fecha_guia_generada:          d('fechaGuia'),
     contador_indemnizaciones:     parseInt(g('contadorIndemnizaciones')) || 0,
     concepto_ultima_indemnizacion: g('conceptoUltimaIndemnizacion'),
+    historial_gestion:            g('historialGestion'),
+    estado_gestion:               g('estadoGestion'),
 
     // Auditoría
     upload_batch:                 batchName,
@@ -192,10 +194,12 @@ const DROPI_COLS = {
   fechaGuia:              'fecha guia generada',
   contadorIndemnizaciones:'contador de indemnizaciones',
   conceptoUltimaIndemnizacion: 'concepto ultima indenmnizacion',
+  historialGestion:       'historial_gestion',
+  estadoGestion:          'estado_gestion',
 };
 
 // ─── EXPORT: transformRows ─────────────────────────────────────
-// Convierte rawRows del Excel al formato de dropi_orders para Supabase
+// Convierte rawRows del Excel al formato de dropi_orders para GCP PostgreSQL 17
 export function transformRows(rawRows, fileName) {
   if (!rawRows?.length) return [];
   const headers = Object.keys(rawRows[0]);
@@ -212,30 +216,4 @@ export function transformRows(rawRows, fileName) {
 
   console.log(`[NODIA OPS] ${validRows.length} filas válidas de ${rawRows.length} totales`);
   return validRows.map(row => transformRow(row, colMap, fileName));
-}
-
-// ─── EXPORT: uploadToSupabase (uso directo con cliente supabase) ─
-export async function uploadToSupabase(supabase, rawRows, fileName) {
-  if (!rawRows?.length) throw new Error('No hay filas para subir');
-
-  const records = transformRows(rawRows, fileName);
-  const BATCH_SIZE = 500;
-  let inserted = 0;
-  const errors = [];
-
-  for (let i = 0; i < records.length; i += BATCH_SIZE) {
-    const batch = records.slice(i, i + BATCH_SIZE);
-    const { error } = await supabase
-      .from('dropi_orders')
-      .upsert(batch, { onConflict: 'id', ignoreDuplicates: false });
-
-    if (error) {
-      console.error(`[NODIA OPS] Error en lote ${i}:`, error.message);
-      errors.push({ batch: i, error: error.message });
-    } else {
-      inserted += batch.length;
-    }
-  }
-
-  return { total: rawRows.length, valid: records.length, inserted, errors, fileName };
 }

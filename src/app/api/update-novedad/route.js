@@ -1,37 +1,34 @@
-import { createClient } from '@supabase/supabase-js';
-import { NextResponse } from 'next/server';
+// API Route — servidor Next.js
+// POST / DELETE /api/update-novedad
+// Actualiza historial_gestion/estado_gestion o elimina una orden en GCP PostgreSQL 17
 
-function getServiceClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error('Supabase service env vars not set');
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
+import { NextResponse } from 'next/server';
+import { query } from '@/lib/db';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
   try {
     const { id, historial_gestion, estado_gestion } = await request.json();
-    
+
     if (!id) {
       return NextResponse.json({ error: 'Missing order ID' }, { status: 400 });
     }
 
-    const supabase = getServiceClient();
+    const { rows, rowCount } = await query(
+      `UPDATE dropi_orders
+       SET historial_gestion = $1,
+           estado_gestion = $2
+       WHERE id = $3
+       RETURNING id, historial_gestion, estado_gestion`,
+      [String(historial_gestion ?? ''), String(estado_gestion ?? ''), String(id).trim()]
+    );
 
-    const { data, error } = await supabase
-      .from('dropi_orders')
-      .update({ historial_gestion, estado_gestion })
-      .eq('id', id);
-
-    if (error) {
-      console.error('[UPDATE NOVEDAD API] Error:', error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    if (rowCount === 0) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, data });
-
+    return NextResponse.json({ success: true, data: rows[0] });
   } catch (err) {
     console.error('[UPDATE NOVEDAD API] Exception:', err.message);
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -41,25 +38,21 @@ export async function POST(request) {
 export async function DELETE(request) {
   try {
     const { id } = await request.json();
-    
+
     if (!id) {
       return NextResponse.json({ error: 'Missing order ID' }, { status: 400 });
     }
 
-    const supabase = getServiceClient();
+    const { rows, rowCount } = await query(
+      `DELETE FROM dropi_orders WHERE id = $1 RETURNING id`,
+      [String(id).trim()]
+    );
 
-    const { data, error } = await supabase
-      .from('dropi_orders')
-      .delete()
-      .eq('id', id);
-
-    if (error) {
-      console.error('[DELETE ORDER API] Error:', error.message);
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    if (rowCount === 0) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, data });
-
+    return NextResponse.json({ success: true, data: rows[0] });
   } catch (err) {
     console.error('[DELETE ORDER API] Exception:', err.message);
     return NextResponse.json({ error: err.message }, { status: 500 });
