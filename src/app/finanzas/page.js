@@ -1,57 +1,98 @@
 "use client";
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useData } from '@/context/DataContext';
 
 const fmt = v => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(v);
 const pct = (val, total) => total > 0 ? ((val / total) * 100).toFixed(1) + '%' : '0.0%';
 
 export default function FinanzasPage() {
-  const { loaded, data: gd, metaData, role } = useData();
+  const { loaded, data: gd, metaData, metaAccount, refreshMeta, role } = useData();
   const [gastoAdmin, setGastoAdmin] = useState('');
   const [timeFrame, setTimeFrame] = useState('Semanal'); // 'Diario', 'Semanal', 'Mensual', 'Total'
-  const [selectedPeriod, setSelectedPeriod] = useState('Total'); 
+  const [selectedPeriod, setSelectedPeriod] = useState('Total');
+  const [onlyBioLabRange, setOnlyBioLabRange] = useState(true);
+  const [refreshingMeta, setRefreshingMeta] = useState(false);
+
+  // Refrescar Meta Ads en vivo al entrar a Finanzas para no depender de Ctrl+F5
+  useEffect(() => {
+    if (loaded && refreshMeta) {
+      refreshMeta();
+    }
+  }, [loaded, refreshMeta]);
+
+  const handleManualMetaRefresh = async () => {
+    if (!refreshMeta) return;
+    setRefreshingMeta(true);
+    try {
+      await refreshMeta();
+    } finally {
+      setRefreshingMeta(false);
+    }
+  };
 
   // Simulator state variables
   const [simDeliveryRate, setSimDeliveryRate] = useState(65);
   const [simCpa, setSimCpa] = useState(10780);
   const [simPrice, setSimPrice] = useState(64000);
-  const [hasInitSim, setHasInitSim] = useState(false); 
+  const [hasInitSim, setHasInitSim] = useState(false);
+
+  const minDropiMonthStart = useMemo(() => {
+    const dates = (gd?.chartSalesByDate || [])
+      .map(d => String(d.date || '').trim())
+      .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+      .sort();
+    if (!dates.length) return '';
+    return `${dates[0].slice(0, 7)}-01`;
+  }, [gd]);
 
   // --- Inteligencia de Adquisición Real (Dropi x Meta) ---
   const crossData = useMemo(() => {
     if (!gd?.chartSalesByDate) return [];
-    
-    // Unificar fechas de Dropi y Meta
-    const dateSet = new Set(gd.chartSalesByDate.map(d => d.date));
-    if (metaData?.daily) {
-      metaData.daily.forEach(m => dateSet.add(m.date));
-    }
-    const allDates = Array.from(dateSet).sort((a,b) => a.localeCompare(b));
+
+    const scopedMetaDaily = (metaData?.daily || []).filter(m => {
+      if (!m?.date || !/^\d{4}-\d{2}-\d{2}$/.test(m.date)) return false;
+      if (onlyBioLabRange && minDropiMonthStart) {
+        return m.date >= minDropiMonthStart;
+      }
+      return true;
+    });
+
+    // Unificar fechas válidas de Dropi y Meta
+    const dateSet = new Set(
+      gd.chartSalesByDate
+        .map(d => d.date)
+        .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')))
+    );
+    scopedMetaDaily.forEach(m => dateSet.add(m.date));
+    const allDates = Array.from(dateSet).sort((a, b) => a.localeCompare(b));
 
     const getWeekKey = (d) => {
-      const date = new Date(d);
-      date.setHours(0, 0, 0, 0);
-      date.setDate(date.getDate() + 3 - ((date.getDay() + 6) % 7));
-      const week1 = new Date(date.getFullYear(), 0, 4);
-      const weekNum = 1 + Math.round(((date - week1) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
-      return `${date.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+      const date = new Date(d + 'T12:00:00Z');
+      const tmp = new Date(date.getTime());
+      tmp.setUTCDate(tmp.getUTCDate() + 3 - ((tmp.getUTCDay() + 6) % 7));
+      const week1 = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 4));
+      const weekNum = 1 + Math.round(((tmp - week1) / 86400000 - 3 + ((week1.getUTCDay() + 6) % 7)) / 7);
+      return `${tmp.getUTCFullYear()}-W${String(weekNum).padStart(2, '0')}`;
     };
 
     const getMonthKey = (d) => d.substring(0, 7); // YYYY-MM
 
     const baseDaily = allDates.map(date => {
-      const dropi = gd.chartSalesByDate.find(d => d.date === date) || { orders: 0, confirmed: 0, delivered: 0, revenue: 0, grossRevenue: 0 };
-      const meta = metaData?.daily?.find(m => m.date === date) || { spend: 0, purchases: 0 };
-      
+      const dropi = gd.chartSalesByDate.find(d => d.date === date) || {
+        orders: 0, confirmed: 0, delivered: 0, returned: 0, revenue: 0, grossRevenue: 0,
+      };
+      const meta = scopedMetaDaily.find(m => m.date === date) || { spend: 0, purchases: 0 };
+
       return {
         date,
         week: getWeekKey(date),
         month: getMonthKey(date),
-        spend: meta.spend,
-        orders: dropi.orders,
-        confirmed: dropi.confirmed,
-        delivered: dropi.delivered,
-        revenue: dropi.revenue,
+        spend: meta.spend || 0,
+        orders: dropi.orders || 0,
+        confirmed: dropi.confirmed || 0,
+        delivered: dropi.delivered || 0,
+        returned: dropi.returned || 0,
+        revenue: dropi.revenue || 0,
         grossRevenue: dropi.grossRevenue || 0,
         ganancia: dropi.ganancia || 0,
         cogs: dropi.cogs || 0,
@@ -60,7 +101,7 @@ export default function FinanzasPage() {
         grossCogs: dropi.grossCogs || 0,
         grossShipping: dropi.grossShipping || 0,
         grossCommissions: dropi.grossCommissions || 0,
-        shippingReturns: dropi.shippingReturns || 0
+        shippingReturns: dropi.shippingReturns || 0,
       };
     });
 
@@ -70,15 +111,16 @@ export default function FinanzasPage() {
       if (timeFrame === 'Diario') key = row.date;
       else if (timeFrame === 'Semanal') key = row.week;
       else if (timeFrame === 'Mensual') key = row.month;
-      
-      if (!grouped[key]) grouped[key] = { 
-        key, spend: 0, orders: 0, confirmed: 0, delivered: 0, revenue: 0, grossRevenue: 0,
-        ganancia: 0, cogs: 0, shipping: 0, commissions: 0, grossCogs: 0, grossShipping: 0, grossCommissions: 0, shippingReturns: 0
+
+      if (!grouped[key]) grouped[key] = {
+        key, spend: 0, orders: 0, confirmed: 0, delivered: 0, returned: 0, revenue: 0, grossRevenue: 0,
+        ganancia: 0, cogs: 0, shipping: 0, commissions: 0, grossCogs: 0, grossShipping: 0, grossCommissions: 0, shippingReturns: 0,
       };
       grouped[key].spend += row.spend;
       grouped[key].orders += row.orders;
       grouped[key].confirmed += row.confirmed;
       grouped[key].delivered += row.delivered;
+      grouped[key].returned += row.returned;
       grouped[key].revenue += row.revenue;
       grouped[key].grossRevenue += row.grossRevenue;
       grouped[key].ganancia += row.ganancia;
@@ -96,37 +138,40 @@ export default function FinanzasPage() {
       const realCpa = g.orders > 0 ? g.spend / g.orders : 0;
       // CAC Real (Costo por pedido ENTREGADO o Confirmado si es nueva data)
       const realCac = g.delivered > 0 ? g.spend / g.delivered : (g.confirmed > 0 ? g.spend / g.confirmed : 0);
-      
-      // ROAS Real: Calculado sobre las ventas efectivas confirmadas (grossRevenue) para medir eficacia de pauta
-      // Si ya hay revenue entregado (revenue), se usa como referencia principal
+
+      // ROAS Real: Calculado sobre entregas reales (revenue) o brutas activas si aún no hay entregas
       const roasBase = g.revenue > 0 ? g.revenue : g.grossRevenue;
       const realRoas = g.spend > 0 ? roasBase / g.spend : 0;
 
       return { ...g, realCpa, realCac, realRoas, roasBase };
-    }).sort((a,b) => b.key.localeCompare(a.key));
-    
-  }, [gd, metaData, timeFrame]);
+    }).sort((a, b) => b.key.localeCompare(a.key));
 
-  // Reemplazado por lógica dinámica abajo.
-  
+  }, [gd, metaData, timeFrame, onlyBioLabRange, minDropiMonthStart]);
+
   const globalStats = gd?.stats || {};
 
   const stats = useMemo(() => {
     if (timeFrame === 'Total' || selectedPeriod === 'Total') {
-      // Sum up everything in crossData if looking at Total
       return crossData.reduce((acc, curr) => {
         Object.keys(acc).forEach(k => {
           if (typeof curr[k] === 'number') acc[k] += curr[k];
         });
         return acc;
-      }, { revenue: 0, grossRevenue: 0, ganancia: 0, cogs: 0, shipping: 0, commissions: 0, grossCogs: 0, grossShipping: 0, grossCommissions: 0, shippingReturns: 0 });
+      }, {
+        orders: 0, confirmed: 0, delivered: 0, returned: 0,
+        revenue: 0, grossRevenue: 0, ganancia: 0, cogs: 0, shipping: 0, commissions: 0,
+        grossCogs: 0, grossShipping: 0, grossCommissions: 0, shippingReturns: 0,
+      });
     }
-    
-    // Find the specific period in crossData
+
     const found = crossData.find(d => d.key === selectedPeriod);
     if (found) return found;
 
-    return { revenue: 0, grossRevenue: 0, ganancia: 0, cogs: 0, shipping: 0, commissions: 0, grossCogs: 0, grossShipping: 0, grossCommissions: 0, shippingReturns: 0 };
+    return {
+      orders: 0, confirmed: 0, delivered: 0, returned: 0,
+      revenue: 0, grossRevenue: 0, ganancia: 0, cogs: 0, shipping: 0, commissions: 0,
+      grossCogs: 0, grossShipping: 0, grossCommissions: 0, shippingReturns: 0,
+    };
   }, [crossData, timeFrame, selectedPeriod]);
 
   // Use filtered spend for Operational Margin if no manual entry
@@ -181,14 +226,9 @@ export default function FinanzasPage() {
   const pautaActual = filteredSpend; // Gasto real automático de Meta Ads
   const margenOperacional = margenBruto - pautaActual;
 
-  // 4. COSTOS ADMIN Y EBITDA (Target Admin: 10% del Margen Bruto)
-  // Software Fijo: Pancake ($19) + OpenAI ($5) = $24 USD/mes (~$96.000 COP/mes)
-  const costoFijoMensualCOP = 96000;
-  const diasOperados = filteredDays;
-  const adminProrrateado = (costoFijoMensualCOP / 30) * diasOperados;
-  
+  // 4. COSTOS ADMIN Y EBITDA (Sin costos fijos fantasma; editable manualmente en "Fijos Admin")
   const adminSug = margenBruto * 0.10; // 10% del Margen Bruto
-  const adminActual = gastoAdmin !== '' ? parseFloat(gastoAdmin) : adminProrrateado; 
+  const adminActual = gastoAdmin !== '' ? (parseFloat(gastoAdmin) || 0) : 0;
   
   // Nómina Operativa (COO) - Gamificación
   // Si está proyectado y no hay entregados aún, simulamos con el 80% de los confirmados
@@ -222,7 +262,7 @@ export default function FinanzasPage() {
   const utilidadRepartible = utilidadNeta > 0 ? utilidadNeta * 0.50 : 0;
 
   // Default values for simulation
-  const defaultDeliveryRate = Math.round(stats.deliveryRate || 65);
+  const defaultDeliveryRate = Math.round(globalStats.deliveryRate || 75);
   const defaultCpa = Math.round(funnelRealCpa || 10780);
   const defaultPrice = Math.round(stats.confirmed > 0 ? stats.grossRevenue / stats.confirmed : 64300);
 
@@ -405,13 +445,37 @@ export default function FinanzasPage() {
             </select>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setOnlyBioLabRange(v => !v)}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-label-mono border transition cursor-pointer ${
+                onlyBioLabRange
+                  ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30 font-bold'
+                  : 'bg-surface border-outline-variant text-on-surface-variant hover:text-on-surface'
+              }`}
+              title="Evita mezclar pauta vieja de 2024/2025 con pedidos recientes de BioLab"
+            >
+              {onlyBioLabRange
+                ? `🎯 Solo BioLab (${minDropiMonthStart ? minDropiMonthStart.slice(0, 7) : 'activo'}+)`
+                : `📅 Todo ${metaAccount?.name || 'Meta'}`}
+            </button>
+
+            <button
+              onClick={handleManualMetaRefresh}
+              disabled={refreshingMeta}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-label-mono border border-outline-variant bg-surface hover:border-primary text-on-surface flex items-center gap-1 transition cursor-pointer disabled:opacity-50"
+              title="Actualizar inversión en vivo desde Meta Ads"
+            >
+              <span className={`material-symbols-outlined text-sm ${refreshingMeta ? 'animate-spin' : ''}`}>sync</span>
+              {metaAccount?.name || 'Meta'}
+            </button>
+
             <input 
               type="number"
               value={gastoAdmin}
               onChange={e => setGastoAdmin(e.target.value)}
-              placeholder="Fijos Admin"
-              className="bg-surface border border-outline-variant text-label-xs font-label-mono text-on-surface w-28 px-3 py-1.5 rounded-lg focus:border-primary outline-none transition-colors"
+              placeholder="Fijos Admin ($0)"
+              className="bg-surface border border-outline-variant text-label-xs font-label-mono text-on-surface w-32 px-3 py-1.5 rounded-lg focus:border-primary outline-none transition-colors"
             />
           </div>
         </div>
@@ -434,6 +498,28 @@ export default function FinanzasPage() {
             </span>
           </div>
         )}
+        {/* Proyección si aún hay órdenes activas en tránsito dentro del periodo */}
+        {(() => {
+          const inTransitCount = Math.max(0, funnelConfirmed - funnelDelivered - (stats.returned || 0));
+          if (isProjected || inTransitCount <= 0 || funnelConfirmed <= 0) return null;
+          const histEff = (funnelDelivered + (stats.returned || 0)) >= 5
+            ? funnelDelivered / (funnelDelivered + (stats.returned || 0))
+            : ((globalStats.deliveryRate || 75) / 100);
+          const avgTicket = funnelDelivered > 0 ? (stats.revenue / funnelDelivered) : (stats.grossRevenue / funnelConfirmed);
+          const projExtraDelivered = inTransitCount * histEff;
+          const projExtraRevenue = projExtraDelivered * avgTicket;
+          const avgBrutoUnit = funnelDelivered > 0 ? (margenBruto / funnelDelivered) : (avgTicket * 0.5);
+          const avgDevShipping = stats.returned > 0 ? (stats.shippingReturns / stats.returned) : (funnelDelivered > 0 ? (flete / funnelDelivered) : 14500);
+          const projExtraBruto = (projExtraDelivered * avgBrutoUnit) - ((inTransitCount * (1 - histEff)) * avgDevShipping);
+          const projFinalNeto = (ebitda + projExtraBruto) * 0.95;
+          return (
+            <div className="mt-2 flex items-center gap-2 text-sky-400 bg-sky-500/10 border border-sky-500/20 px-3 py-1.5 rounded w-fit text-[11px] font-label-mono">
+              <span>
+                📦 Hay <strong>{inTransitCount}</strong> órdenes activas aún en tránsito/bodega en este periodo. Proyección al cierre ({Math.round(histEff * 100)}% entrega): <strong>+{fmt(projExtraRevenue)}</strong> ventas adicionales → utilidad estimada cierre: <strong>{fmt(projFinalNeto)}</strong>.
+              </span>
+            </div>
+          );
+        })()}
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-gutter">
         {/* 1. Ingresos */}
@@ -476,25 +562,30 @@ export default function FinanzasPage() {
             <div className="flex justify-between items-start">
               <p className="text-on-surface-variant font-label-mono text-label-xs uppercase">3. Margen Operacional</p>
               <div className="flex gap-1">
-                {(margenOperacional/ingresosReales) < 0.25 && (
+                {(ingresosReales > 0 && (margenOperacional/ingresosReales) < 0.25) && (
                   <span className="px-1.5 py-0.5 bg-red-500/10 text-red-600 border border-red-500/20 font-label-mono text-[9px] rounded uppercase flex items-center gap-1">
                     ALERTA: PAUTA
                   </span>
                 )}
-                {metaData?.spend > 0 && (
+                {pautaActual > 0 && (
                   <span className="px-1.5 py-0.5 bg-blue-500/10 text-blue-600 border border-blue-500/20 font-label-mono text-[9px] rounded uppercase flex items-center gap-1">
-                    Meta Ads
+                    {metaAccount?.name || 'Meta Ads'}
                   </span>
                 )}
               </div>
             </div>
             <h3 className="text-[28px] font-display-lg font-bold text-on-surface mt-1">{fmt(margenOperacional)}</h3>
             
-            {metaData?.spend > 0 ? (
-              <div className="flex gap-3 mt-1">
-                <span className="text-[9px] font-label-mono text-on-surface-variant">ROAS: <span className="text-on-surface font-bold">{funnelRealRoas.toFixed(2)}x</span></span>
-                <span className="text-[9px] font-label-mono text-on-surface-variant">CPA: <span className="text-on-surface font-bold">{fmt(funnelRealCpa)}</span></span>
-                <span className="text-[9px] font-label-mono text-on-surface-variant">CAC: <span className="text-on-surface font-bold">{fmt(funnelRealCac)}</span></span>
+            {pautaActual > 0 ? (
+              <div className="space-y-0.5 mt-1">
+                <div className="text-[10px] font-label-mono text-rose-500 font-bold">
+                  Pauta Meta: -{fmt(pautaActual)}
+                </div>
+                <div className="flex gap-2.5">
+                  <span className="text-[9px] font-label-mono text-on-surface-variant">ROAS: <span className="text-on-surface font-bold">{funnelRealRoas.toFixed(2)}x</span></span>
+                  <span className="text-[9px] font-label-mono text-on-surface-variant">CPA: <span className="text-on-surface font-bold">{fmt(funnelRealCpa)}</span></span>
+                  <span className="text-[9px] font-label-mono text-on-surface-variant">CAC: <span className="text-on-surface font-bold">{fmt(funnelRealCac)}</span></span>
+                </div>
               </div>
             ) : (
               <span className="text-[9px] font-label-mono text-on-surface-variant">Target Mktg: {fmt(pautaMetaSug)} (35%)</span>
@@ -1093,7 +1184,7 @@ export default function FinanzasPage() {
             {['Total', 'Mensual', 'Semanal', 'Diario'].map(t => (
               <button 
                 key={t}
-                onClick={() => setTimeFrame(t)}
+                onClick={() => { setTimeFrame(t); setSelectedPeriod('Total'); }}
                 className={`px-4 py-1.5 rounded text-label-sm font-label-mono transition-colors ${timeFrame === t ? 'bg-primary text-on-primary' : 'text-on-surface hover:bg-surface-container-highest'}`}
               >
                 {t}

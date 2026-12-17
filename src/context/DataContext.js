@@ -138,6 +138,24 @@ export function DataProvider({ children }) {
     }
   }, [state.rawRows, state.dateFilter, state.customDateStart, state.customDateEnd]);
 
+  // Refrescar Meta Ads en vivo sin recargar toda la sesión
+  const refreshMeta = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/meta?t=${Date.now()}`, { cache: 'no-store' });
+      const resultMeta = await res.json();
+      if (res.ok && resultMeta?.configured) {
+        setState(s => ({
+          ...s,
+          metaData: resultMeta.data || null,
+          metaAccount: resultMeta.account || null,
+        }));
+      }
+      return resultMeta;
+    } catch {
+      return null;
+    }
+  }, []);
+
   // Carga desde GCP PostgreSQL y Meta
   const loadFromDB = useCallback(async () => {
     try {
@@ -471,7 +489,7 @@ export function DataProvider({ children }) {
   }, []);
 
   return (
-    <DataContext.Provider value={{ ...state, login, logout, loadFile, pushToSupabase, syncFromDropiMCP, loadFromDB, reset, toggleRole, setRole, setDateFilter, updateComment, updateOrderCrm, deleteOrder }}>
+    <DataContext.Provider value={{ ...state, login, logout, loadFile, pushToSupabase, syncFromDropiMCP, refreshMeta, loadFromDB, reset, toggleRole, setRole, setDateFilter, updateComment, updateOrderCrm, deleteOrder }}>
       {children}
     </DataContext.Provider>
   );

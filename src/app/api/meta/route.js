@@ -116,19 +116,26 @@ export async function GET(request) {
       };
     });
 
-    return NextResponse.json({
-      configured: true,
-      account,
-      data: {
-        spend,
-        cpa,
-        cac,
-        roas,
-        purchases,
-        leads,
-        daily,
+    return NextResponse.json(
+      {
+        configured: true,
+        account,
+        data: {
+          spend,
+          cpa,
+          cac,
+          roas,
+          purchases,
+          leads,
+          daily,
+        },
       },
-    });
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        },
+      }
+    );
   } catch (error) {
     console.error('[META API ERROR]:', error.message);
     return NextResponse.json({ error: error.message, configured: true, account: null }, { status: 500 });

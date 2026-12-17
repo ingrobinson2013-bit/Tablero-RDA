@@ -146,11 +146,18 @@ export async function GET(request) {
     const filteredCampaigns = mergedCampaigns.filter((c) => c.effective_status === 'ACTIVE' || c.spend > 0);
     filteredCampaigns.sort((a, b) => b.spend - a.spend);
 
-    return NextResponse.json({
-      configured: true,
-      account,
-      campaigns: filteredCampaigns,
-    });
+    return NextResponse.json(
+      {
+        configured: true,
+        account,
+        campaigns: filteredCampaigns,
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        },
+      }
+    );
   } catch (error) {
     console.error('[META CAMPAIGNS API ERROR]:', error.message);
     return NextResponse.json({ error: error.message, configured: true, account: null, campaigns: [] }, { status: 500 });
