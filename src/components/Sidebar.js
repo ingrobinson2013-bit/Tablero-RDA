@@ -54,7 +54,7 @@ export default function Sidebar() {
             <p className="px-4 mb-3 font-label-mono text-[10px] text-slate-500 uppercase tracking-[0.2em]">{section.title}</p>
             <div className="space-y-1">
               {section.items.map(m => {
-                const isActive = pathname === m.path;
+                const isActive = pathname === m.path || (pathname === '/' && m.path === '/dashboard');
                 return (
                   <Link 
                     key={m.path} 

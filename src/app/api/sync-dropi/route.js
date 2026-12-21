@@ -21,8 +21,8 @@ function getWeekKey(dateStr) {
 
 function estimateQuantity(total) {
   const t = Number(total || 0);
-  if (t >= 155000) return 3;
-  if (t >= 110000) return 2;
+  if (t >= 140000) return 3; // 149.900 / 169.900 = 3 bolsas
+  if (t >= 100000) return 2; // 109.900 / 124.900 = 2 bolsas
   return 1;
 }
 
@@ -103,7 +103,7 @@ export async function POST(request) {
         const hora = createdRaw && createdRaw.includes('T') ? createdRaw.split('T')[1].slice(0, 8) : '';
         const total = Number(o.total || 0);
         const qty = estimateQuantity(total);
-        const defaultFlete = String(o.rate_type || '').toUpperCase().includes('SIN') ? 14610 : 17756;
+        const defaultFlete = String(o.rate_type || '').toUpperCase().includes('SIN') ? 13640 : 16787;
         const defaultCogs = 17000 * qty;
         const estGanancia = Math.max(0, total - defaultCogs - defaultFlete);
 
@@ -126,18 +126,33 @@ export async function POST(request) {
         };
 
         if (prev) {
+          const prevQty = Math.max(1, Number(prev.cantidad || 1));
+          const resolvedQty = prevQty === 1 && qty > 1 ? qty : prevQty;
+          const resolvedFlete = Number(prev.precio_flete || 0) > 0 ? Number(prev.precio_flete) : defaultFlete;
+          const resolvedProvUnit = Number(prev.precio_proveedor || 0) > 0 ? Number(prev.precio_proveedor) : 17000;
+          const prevCogs = Number(prev.precio_proveedor_x_cantidad || 0);
+          const resolvedCogs =
+            prevCogs <= 0 || (prevQty === 1 && qty > 1 && prevCogs === resolvedProvUnit)
+              ? resolvedQty * resolvedProvUnit
+              : prevCogs;
+          const resolvedGanancia =
+            prevCogs <= 0 || (prevQty === 1 && qty > 1 && prevCogs === resolvedProvUnit)
+              ? Math.max(0, total - resolvedCogs - resolvedFlete)
+              : Number(prev.ganancia || 0) > 0
+              ? Number(prev.ganancia)
+              : Math.max(0, total - resolvedCogs - resolvedFlete);
+
           return {
             ...base,
             departamento_destino: prev.departamento_destino || '',
             direccion: prev.direccion || '',
             producto: prev.producto || 'AVIPET BioLab - Dermo & Gut Superboost',
             sku: prev.sku || 'BIO-DERMO-250G',
-            cantidad: Math.max(1, Number(prev.cantidad || qty || 1)),
-            precio_flete: Number(prev.precio_flete || 0) > 0 ? Number(prev.precio_flete) : defaultFlete,
-            precio_proveedor: Number(prev.precio_proveedor || 0) > 0 ? Number(prev.precio_proveedor) : 17000,
-            precio_proveedor_x_cantidad:
-              Number(prev.precio_proveedor_x_cantidad || 0) > 0 ? Number(prev.precio_proveedor_x_cantidad) : defaultCogs,
-            ganancia: Number(prev.ganancia || 0) > 0 ? Number(prev.ganancia) : estGanancia,
+            cantidad: resolvedQty,
+            precio_flete: resolvedFlete,
+            precio_proveedor: resolvedProvUnit,
+            precio_proveedor_x_cantidad: resolvedCogs,
+            ganancia: resolvedGanancia,
             tags: prev.tags || '',
             historial_gestion: prev.historial_gestion || '',
             estado_gestion: prev.estado_gestion || '',
