@@ -600,16 +600,8 @@ export default function DashboardPage() {
     XLSX.writeFile(wb, `Seguimiento_Novedades_${today}.xlsx`);
   };
 
-  if (!loaded || !gd) return (
-    <div className="p-container-padding text-on-surface">
-      <h2 className="font-display-lg text-4xl font-bold">Control Operacional</h2>
-      <p className="mt-4 text-outline font-label-mono text-label-xs uppercase">Esperando Sincronización...</p>
-    </div>
-  );
-
-  const { stats, alerts } = gd;
-
   // Filtrado de gasto publicitario de Meta Ads según fechas activas
+  // (Debe ejecutarse SIEMPRE antes del early return por Rules of Hooks)
   const filteredMetaSpend = useMemo(() => {
     if (!metaData?.daily) return 0;
     const today = new Date();
@@ -642,6 +634,15 @@ export default function DashboardPage() {
 
     return filtered.reduce((sum, d) => sum + (d.spend || 0), 0);
   }, [metaData, dateFilter, customDateStart, customDateEnd]);
+
+  if (!loaded || !gd) return (
+    <div className="p-container-padding text-on-surface">
+      <h2 className="font-display-lg text-4xl font-bold">Control Operacional</h2>
+      <p className="mt-4 text-outline font-label-mono text-label-xs uppercase">Esperando Sincronización...</p>
+    </div>
+  );
+
+  const { stats, alerts } = gd;
 
   const roasBase = stats.revenue > 0 ? stats.revenue : stats.grossRevenue;
   const realRoas = filteredMetaSpend > 0 ? roasBase / filteredMetaSpend : 0;
